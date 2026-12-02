@@ -174,7 +174,7 @@ test("les blocs dans une boucle sont peu décalés (retrait léger mais visible)
 test("la catégorie « Démarrage » n'existe plus et « Événements » contient un seul bloc", async () => {
   const { page } = ctx;
   const cats = await page.evaluate(() => [...document.querySelectorAll('.blocklyToolboxCategory')].map((e) => e.textContent.trim()));
-  assert.deepEqual(cats, ['Événements', 'Contrôle', 'IA', 'Arduino', 'Opérateurs']);
+  assert.deepEqual(cats, ['Événements', 'Contrôle', 'IA', 'Arduino', 'Capteurs', 'Opérateurs', 'Variables']);
   await page.click('.blocklyToolboxCategory >> nth=0');
   await attendre(500);
   const blocs = await page.evaluate(() => window.iaArduino.ws.getFlyout().getWorkspace().getTopBlocks().map((b) => b.type));

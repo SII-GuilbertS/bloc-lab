@@ -20,7 +20,8 @@
     stream: null,
     port: null, writer: null, reader: null, lecture: null, deconnexionVoulue: false,
     lectures: {}, alerteLecture: false, running: false, frameFn: null, execution: 0, codeCourant: { starts: [], frame: '' }, idBoucle: 0, cleSauvegarde: 'ia-arduino-programme', exercice: null, exerciceEnEdition: null, api: { disponible: false, connecte: false }, modeleUrl: '', cameraPerdue: false, enRelance: false, derniereCamera: null, minuterieCamera: null, codeDemarrage: '', codeImage: '',
-    cache: {}
+    cache: {},
+    vars: {}, chrono0: Date.now()
   };
 
   /* ---------- Journal et puces ---------- */
@@ -57,6 +58,10 @@
   }
   const BROCHES = [];
   for (let n = 2; n <= 13; n++) BROCHES.push(['D' + n, String(n)]);
+  // A0 à A5 = broches 14 à 19 : elles servent aussi d'entrées/sorties numériques.
+  const BROCHES_ANA = [];
+  for (let n = 0; n <= 5; n++) BROCHES_ANA.push(['A' + n, String(14 + n)]);
+  BROCHES_ANA.forEach((b) => BROCHES.push(b));
   const BROCHES_PWM = [3, 5, 6, 9, 10, 11].map((n) => ['D' + n, String(n)]);
 
   Blockly.Blocks['evt_start'] = {
@@ -144,6 +149,38 @@
       this.setTooltip("Répète les blocs à l'intérieur sans jamais s'arrêter (jusqu'à ce que tu cliques sur Arrêter).");
     }
   };
+  Blockly.Blocks['ctrl_attendre_jusqua'] = {
+    init: function () {
+      this.appendValueInput('COND').setCheck('Boolean').appendField('attendre jusqu\'à ce que');
+      this.setInputsInline(true);
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setStyle('ct_blocks');
+      this.setTooltip('Fait une pause tant que la condition est fausse, puis passe au bloc suivant.');
+    }
+  };
+  Blockly.Blocks['ctrl_repeter_jusqua'] = {
+    init: function () {
+      this.appendValueInput('COND').setCheck('Boolean').appendField('répéter jusqu\'à ce que');
+      this.setInputsInline(true);
+      this.appendStatementInput('DO');
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setStyle('ct_blocks');
+      this.setTooltip('Répète les blocs à l\'intérieur jusqu\'à ce que la condition devienne vraie.');
+    }
+  };
+  Blockly.Blocks['ctrl_stop'] = {
+    init: function () {
+      this.appendDummyInput()
+        .appendField('arrêter')
+        .appendField(new Blockly.FieldDropdown([['tout', 'TOUT'], ['ce script', 'CE'], ['les autres scripts', 'AUTRES']]), 'QUOI');
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setStyle('ct_blocks');
+      this.setTooltip("« tout » arrête le programme ; « ce script » arrête seulement la pile de blocs où se trouve ce bloc ; « les autres scripts » arrête toutes les autres piles (par exemple l'autre « quand le programme démarre »).");
+    }
+  };
   Blockly.Blocks['ia_wait'] = {
     init: function () {
       this.appendValueInput('SEC').setCheck('Number').appendField('attendre');
@@ -211,6 +248,60 @@
       this.setTooltip("Lit la broche : 1 si elle est à l'état haut (5 V), 0 si elle est à l'état bas (0 V). Utile pour un bouton ou un capteur.");
     }
   };
+  Blockly.Blocks['ard_mode'] = {
+    init: function () {
+      this.appendDummyInput()
+        .appendField('régler la broche')
+        .appendField(new Blockly.FieldDropdown(BROCHES), 'PIN')
+        .appendField('en')
+        .appendField(new Blockly.FieldDropdown([['entrée', '0'], ['entrée avec pull-up', '1'], ['sortie', '2']]), 'MODE');
+      this.setInputsInline(true);
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setStyle('ar_blocks');
+      this.setTooltip("Choisit le rôle de la broche : « entrée » pour lire un capteur, « entrée avec pull-up » pour un bouton relié à la masse (GND) : la lecture vaut alors 1 bouton relâché et 0 bouton appuyé, « sortie » pour piloter une LED.");
+    }
+  };
+  Blockly.Blocks['ard_analog'] = {
+    init: function () {
+      this.appendDummyInput()
+        .appendField('lire la broche analogique')
+        .appendField(new Blockly.FieldDropdown(BROCHES_ANA), 'PIN');
+      this.setOutput(true, 'Number');
+      this.setStyle('ar_blocks');
+      this.setTooltip('Lit une tension entre 0 V et 5 V : renvoie un nombre de 0 à 1023. Utile pour un capteur de lumière, un potentiomètre...');
+    }
+  };
+  Blockly.Blocks['cap_chrono'] = {
+    init: function () {
+      this.appendDummyInput().appendField('chronomètre (s)');
+      this.setOutput(true, 'Number');
+      this.setStyle('cp_blocks');
+      this.setTooltip('Le nombre de secondes écoulées depuis le démarrage du programme (ou depuis la dernière remise à zéro).');
+    }
+  };
+  Blockly.Blocks['cap_raz_chrono'] = {
+    init: function () {
+      this.appendDummyInput().appendField('remettre le chronomètre à zéro');
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setStyle('cp_blocks');
+      this.setTooltip('Le chronomètre repart de 0.');
+    }
+  };
+  Blockly.Blocks['op_map'] = {
+    init: function () {
+      this.appendValueInput('X').setCheck('Number').appendField('convertir');
+      this.appendValueInput('A').setCheck('Number').appendField('de');
+      this.appendValueInput('B').setCheck('Number').appendField('à');
+      this.appendValueInput('C').setCheck('Number').appendField('vers');
+      this.appendValueInput('D').setCheck('Number').appendField('à');
+      this.setInputsInline(true);
+      this.setOutput(true, 'Number');
+      this.setStyle('op_blocks');
+      this.setTooltip("Change d'échelle : par exemple, un capteur qui donne de 0 à 1023 devient un angle de servomoteur de 0 à 180.");
+    }
+  };
   Blockly.Blocks['ard_servo'] = {
     init: function () {
       this.appendValueInput('ANGLE').setCheck('Number')
@@ -269,6 +360,46 @@
   G.forBlock['ia_forever'] = function (b, g) {
     return 'while (true) {\n' + g.addLoopTrap(g.statementToCode(b, 'DO'), b) + '}\n';
   };
+  G.forBlock['ctrl_attendre_jusqua'] = function (b, g) {
+    return 'while (!(' + (g.valueToCode(b, 'COND', O.NONE) || 'false') + ')) {\n' + G.INFINITE_LOOP_TRAP + '}\n';
+  };
+  G.forBlock['ctrl_repeter_jusqua'] = function (b, g) {
+    return 'while (!(' + (g.valueToCode(b, 'COND', O.NONE) || 'false') + ')) {\n' + g.addLoopTrap(g.statementToCode(b, 'DO'), b) + '}\n';
+  };
+  G.forBlock['ctrl_stop'] = function (b) {
+    const q = b.getFieldValue('QUOI');
+    if (q === 'CE') return 'return;\n';
+    if (q === 'AUTRES') return 'out.autres();\n';
+    return 'await out.arretTout();\n';
+  };
+  // Variables : stockées dans l'objet « v » partagé par toutes les piles de blocs (valeur 0 tant qu'on n'a rien rangé dedans).
+  const nomVariable = (b) => {
+    const v = b.workspace.getVariableById(b.getFieldValue('VAR'));
+    return JSON.stringify(v ? v.name : '');
+  };
+  G.forBlock['variables_get'] = function (b) { return ['(v[' + nomVariable(b) + '] ?? 0)', O.ATOMIC]; };
+  G.forBlock['variables_set'] = function (b, g) {
+    return 'v[' + nomVariable(b) + '] = ' + (g.valueToCode(b, 'VALUE', O.NONE) || '0') + ';\n';
+  };
+  G.forBlock['math_change'] = function (b, g) {
+    const n = nomVariable(b);
+    return 'v[' + n + '] = (Number(v[' + n + ']) || 0) + (Number(' + (g.valueToCode(b, 'DELTA', O.NONE) || '0') + ') || 0);\n';
+  };
+  G.forBlock['math_random_int'] = function (b, g) {
+    return ['out.alea(' + (g.valueToCode(b, 'FROM', O.NONE) || '0') + ', ' + (g.valueToCode(b, 'TO', O.NONE) || '0') + ')', O.FUNCTION_CALL];
+  };
+  G.forBlock['op_map'] = function (b, g) {
+    const c = (n, d) => g.valueToCode(b, n, O.NONE) || d;
+    return ['out.map(' + c('X', '0') + ', ' + c('A', '0') + ', ' + c('B', '1023') + ', ' + c('C', '0') + ', ' + c('D', '255') + ')', O.FUNCTION_CALL];
+  };
+  G.forBlock['ard_mode'] = function (b) {
+    return 'out.mode(' + Number(b.getFieldValue('PIN')) + ', ' + Number(b.getFieldValue('MODE')) + ');\n';
+  };
+  G.forBlock['ard_analog'] = function (b) {
+    return ['await out.readAnalog(' + Number(b.getFieldValue('PIN')) + ')', O.AWAIT !== undefined ? O.AWAIT : O.FUNCTION_CALL];
+  };
+  G.forBlock['cap_chrono'] = function () { return ['out.chrono()', O.FUNCTION_CALL]; };
+  G.forBlock['cap_raz_chrono'] = function () { return 'out.razChrono();\n'; };
   G.forBlock['ia_wait'] = function (b, g) {
     return 'await out.wait(' + (g.valueToCode(b, 'SEC', O.NONE) || '1') + ');\n';
   };
@@ -304,31 +435,47 @@
       { kind: 'category', name: 'Contrôle', colour: '#F28C28', contents: [
         { kind: 'block', type: 'ia_forever' },
         { kind: 'block', type: 'ctrl_repeter', inputs: { TIMES: nombreAvecDefaut('math_number', 10) } },
+        { kind: 'block', type: 'ctrl_repeter_jusqua' },
         { kind: 'block', type: 'ctrl_tant_que' },
         { kind: 'block', type: 'controls_flow_statements' },
         { kind: 'block', type: 'ia_wait', inputs: { SEC: nombreAvecDefaut('math_number', 1) } },
+        { kind: 'block', type: 'ctrl_attendre_jusqua' },
         { kind: 'block', type: 'ctrl_si' },
-        { kind: 'block', type: 'ctrl_si_sinon' }] },
+        { kind: 'block', type: 'ctrl_si_sinon' },
+        { kind: 'block', type: 'ctrl_stop' }] },
       { kind: 'category', name: 'IA', colour: '#8F5BD0', contents: [
         { kind: 'block', type: 'ia_reconnait' }, { kind: 'block', type: 'ia_confiance' }, { kind: 'block', type: 'ia_top' }] },
       { kind: 'category', name: 'Arduino', colour: '#1FA3C4', contents: [
+        { kind: 'block', type: 'ard_mode' },
         { kind: 'block', type: 'ard_led' },
         { kind: 'block', type: 'ard_lire' },
+        { kind: 'block', type: 'ard_analog' },
         { kind: 'block', type: 'ard_servo', inputs: { ANGLE: nombreAvecDefaut('math_number', 90) } },
         { kind: 'block', type: 'ard_pwm', inputs: { VAL: nombreAvecDefaut('math_number', 128) } },
         { kind: 'block', type: 'ia_journal', inputs: { TEXT: { shadow: { type: 'text', fields: { TEXT: 'bonjour' } } } } }] },
+      { kind: 'category', name: 'Capteurs', colour: '#2F8FEB', contents: [
+        { kind: 'block', type: 'cap_chrono' }, { kind: 'block', type: 'cap_raz_chrono' }] },
       { kind: 'category', name: 'Opérateurs', colour: '#52B84F', contents: [
+        { kind: 'block', type: 'math_arithmetic', inputs: { A: nombreAvecDefaut('math_number', 0), B: nombreAvecDefaut('math_number', 0) } },
+        { kind: 'block', type: 'math_random_int', inputs: { FROM: nombreAvecDefaut('math_number', 1), TO: nombreAvecDefaut('math_number', 10) } },
         { kind: 'block', type: 'logic_compare' }, { kind: 'block', type: 'logic_operation' },
         { kind: 'block', type: 'logic_negate' }, { kind: 'block', type: 'logic_boolean' },
-        { kind: 'block', type: 'math_number' }, { kind: 'block', type: 'math_arithmetic' },
-        { kind: 'block', type: 'text' }] }
+        { kind: 'block', type: 'math_modulo', inputs: { DIVIDEND: nombreAvecDefaut('math_number', 10), DIVISOR: nombreAvecDefaut('math_number', 3) } },
+        { kind: 'block', type: 'math_round', inputs: { NUM: nombreAvecDefaut('math_number', 3.14) } },
+        { kind: 'block', type: 'math_single', inputs: { NUM: nombreAvecDefaut('math_number', 9) } },
+        { kind: 'block', type: 'math_constrain', inputs: { VALUE: nombreAvecDefaut('math_number', 50), LOW: nombreAvecDefaut('math_number', 1), HIGH: nombreAvecDefaut('math_number', 100) } },
+        { kind: 'block', type: 'op_map', inputs: { A: nombreAvecDefaut('math_number', 0), B: nombreAvecDefaut('math_number', 1023), C: nombreAvecDefaut('math_number', 0), D: nombreAvecDefaut('math_number', 180) } },
+        { kind: 'block', type: 'math_number' },
+        { kind: 'block', type: 'text' }] },
+      { kind: 'category', name: 'Variables', colour: '#E8591A', custom: 'VARIABLE' }
     ]
   };
 
   /* ---------- Apparence « mBlock » : couleurs vives, retrait réduit des boucles ---------- */
   const COULEURS = {
     ev_blocks: ['#F5B800', '#C99700'], ct_blocks: ['#F28C28', '#C4701B'], ia_blocks: ['#8F5BD0', '#7140AE'],
-    ar_blocks: ['#1FA3C4', '#14809B'], op_blocks: ['#52B84F', '#3E943C']
+    ar_blocks: ['#1FA3C4', '#14809B'], op_blocks: ['#52B84F', '#3E943C'],
+    cp_blocks: ['#2F8FEB', '#1F6DBB'], va_blocks: ['#E8591A', '#B84511']
   };
   const stylesBlocs = {};
   Object.keys(COULEURS).forEach((k) => { stylesBlocs[k] = { colourPrimary: COULEURS[k][0], colourSecondary: COULEURS[k][0], colourTertiary: COULEURS[k][1] }; });
@@ -339,7 +486,13 @@
   }
   // Blocs de Blockly rangés dans nos catégories.
   ['controls_flow_statements'].forEach((t) => recolorer(t, 'ct_blocks'));
-  ['logic_compare', 'logic_operation', 'logic_negate', 'logic_boolean', 'math_number', 'math_arithmetic', 'text'].forEach((t) => recolorer(t, 'op_blocks'));
+  ['logic_compare', 'logic_operation', 'logic_negate', 'logic_boolean', 'math_number', 'math_arithmetic', 'text',
+    'math_random_int', 'math_modulo', 'math_round', 'math_single', 'math_constrain'].forEach((t) => recolorer(t, 'op_blocks'));
+  ['variables_get', 'variables_set', 'math_change'].forEach((t) => recolorer(t, 'va_blocks'));
+  // Textes en français plus proches de mBlock.
+  Blockly.Msg['VARIABLES_SET'] = 'mettre %1 à %2';
+  Blockly.Msg['MATH_CHANGE_TITLE'] = 'ajouter à %1 : %2';
+  Blockly.Msg['MATH_RANDOM_INT_TITLE'] = 'nombre aléatoire entre %1 et %2';
   const THEME = Blockly.Theme.defineTheme('mblock', { name: 'mblock', base: Blockly.Themes.Zelos, blockStyles: stylesBlocs });
   const RETRAIT = 14;   // retrait des blocs dans une boucle (px) ; 32 par défaut
   class ConstantesMblock extends Blockly.zelos.ConstantProvider {
@@ -411,37 +564,60 @@
   // l'ancienne version s'arrête toute seule (son numéro n'est plus le bon) et la nouvelle prend le relais.
   const creerOut = (id) => {
   const vivant = () => state.running && state.execution === id;
-  return {
-    led: (pin, on) => sortie(vivant, 'L' + pin, 'L,' + pin + ',' + (on ? 1 : 0)),
-    servo: (pin, a) => sortie(vivant, 'S' + pin, 'S,' + pin + ',' + clamp(Math.round(Number(a) || 0), 0, 180)),
-    pwm: (pin, v) => sortie(vivant, 'P' + pin, 'P,' + pin + ',' + clamp(Math.round(Number(v) || 0), 0, 255)),
-    read: async (pin) => {
-      if (!vivant()) throw STOP;
-      if (!state.writer) { return 0; }   // simulation : aucune carte, la broche est lue à 0
-      const valeur = await new Promise((resolve) => {
-        (state.lectures[pin] = state.lectures[pin] || []).push(resolve);
-        state.writer.write(encodeur.encode('R,' + pin + ',0\n')).catch(() => resolve(null));
-        setTimeout(() => resolve(null), 700);
-      });
-      if (!vivant()) throw STOP;
-      if (valeur === null) {
-        if (!state.alerteLecture) {
-          state.alerteLecture = true;
-          journal("La carte ne répond pas à la lecture de la broche " + pin + ". Si tu as téléversé le programme avant l'ajout de ce bloc, clique de nouveau sur « Téléverser le programme dans la carte ».", 'err');
-        }
-        return 0;
-      }
-      return valeur;
-    },
-    tick: async () => { await sleep(50); if (!vivant()) throw STOP; },
-    wait: async (s) => {
+  // Interroge la carte (« R » numérique, « A » analogique) ; renvoie la valeur, ou null si elle ne répond pas.
+  const interroger = async (self, cle, cmd) => {
+    verifier(self);
+    if (!state.writer) return 0;   // simulation : aucune carte, la broche est lue à 0
+    const valeur = await new Promise((resolve) => {
+      (state.lectures[cle] = state.lectures[cle] || []).push(resolve);
+      state.writer.write(encodeur.encode(cmd + '\n')).catch(() => resolve(null));
+      setTimeout(() => resolve(null), 700);
+    });
+    verifier(self);
+    if (valeur === null && !state.alerteLecture) {
+      state.alerteLecture = true;
+      journal("La carte ne répond pas à la lecture de la broche " + String(cle).replace('A', '') + ". Si tu as téléversé le programme avant l'ajout de ce bloc, clique de nouveau sur « Téléverser le programme dans la carte ».", 'err');
+    }
+    return valeur === null ? 0 : valeur;
+  };
+  // Une pile de blocs s'arrête si ce lancement est périmé ou si « arrêter les autres scripts » l'a exclue.
+  const verifier = (self) => {
+    if (!vivant()) throw STOP;
+    if (o.exclu !== null && self && o.exclu !== self.num) throw STOP;
+  };
+  const o = {
+    exclu: null,   // numéro de la seule pile autorisée à continuer (« arrêter les autres scripts »)
+    num: -1,
+    led: (pin, on) => { delete state.cache['M' + pin]; sortie(vivant, 'L' + pin, 'L,' + pin + ',' + (on ? 1 : 0)); },
+    servo: (pin, a) => { delete state.cache['M' + pin]; sortie(vivant, 'S' + pin, 'S,' + pin + ',' + clamp(Math.round(Number(a) || 0), 0, 180)); },
+    pwm: (pin, v) => { delete state.cache['M' + pin]; sortie(vivant, 'P' + pin, 'P,' + pin + ',' + clamp(Math.round(Number(v) || 0), 0, 255)); },
+    mode: (pin, m) => sortie(vivant, 'M' + pin, 'M,' + pin + ',' + clamp(Math.round(Number(m) || 0), 0, 2)),
+    read: async function (pin) { return interroger(this, pin, 'R,' + pin + ',0'); },
+    readAnalog: async function (pin) { return interroger(this, 'A' + pin, 'A,' + pin + ',0'); },
+    tick: async function () { await sleep(50); verifier(this); },
+    wait: async function (s) {
       const fin = Date.now() + Math.max(0, Number(s) || 0) * 1000;
-      while (Date.now() < fin) { await sleep(Math.min(50, Math.max(1, fin - Date.now()))); if (!vivant()) throw STOP; }
-      if (!vivant()) throw STOP;
+      while (Date.now() < fin) { await sleep(Math.min(50, Math.max(1, fin - Date.now()))); verifier(this); }
+      verifier(this);
     },
+    autres: function () { if (vivant()) o.exclu = this.num; },
+    arretTout: async function () { if (vivant()) setTimeout(arreter, 0); throw STOP; },
+    alea: (a, b) => {
+      const x = Math.round(Number(a) || 0), y = Math.round(Number(b) || 0);
+      return Math.min(x, y) + Math.floor(Math.random() * (Math.abs(y - x) + 1));
+    },
+    map: (x, a, b, c, d) => {
+      x = Number(x) || 0; a = Number(a) || 0; b = Number(b) || 0; c = Number(c) || 0; d = Number(d) || 0;
+      return b === a ? c : (x - a) * (d - c) / (b - a) + c;
+    },
+    chrono: () => Math.round(Date.now() - state.chrono0) / 1000,
+    razChrono: () => { if (vivant()) state.chrono0 = Date.now(); },
     log: (t) => { if (vivant() && state.cache['T'] !== t) { state.cache['T'] = t; journal('Programme : ' + t, 'prog'); } }
   };
+  return o;
   };
+  // Une copie de « out » par pile de blocs (chacune a son numéro).
+  const sortiePile = (o, num) => Object.assign(Object.create(o), { num });
   let out = creerOut(0);
 
   const ai = {
@@ -470,7 +646,9 @@
           const l = tampon.slice(0, i).trim();
           tampon = tampon.slice(i + 1);
           const m = /^R,(\d+),([01])$/.exec(l);
+          const ma = /^A,(\d+),(\d+)$/.exec(l);
           if (m) { const att = state.lectures[m[1]] || []; state.lectures[m[1]] = []; att.forEach((f) => f(Number(m[2]))); }
+          else if (ma) { const att = state.lectures['A' + ma[1]] || []; state.lectures['A' + ma[1]] = []; att.forEach((f) => f(Number(ma[2]))); }
           else if (l) journal('Carte : ' + l, 'rx');
         }
       }
@@ -972,7 +1150,7 @@
   }
   async function boucleImage(id) {
     while (state.running && state.execution === id && state.frameFn) {
-      try { await state.frameFn(ai, out); } catch (e) { erreurProgramme(e); return; }
+      try { await state.frameFn(ai, state.outImage, state.vars); } catch (e) { erreurProgramme(e); return; }
       await sleep(100);
     }
   }
@@ -991,11 +1169,13 @@
     }
     let fonctions;
     try {
-      fonctions = c.starts.map((x) => new AsyncFunction('ai', 'out', x));
-      state.frameFn = c.frame.trim() ? new AsyncFunction('ai', 'out', c.frame) : null;
+      fonctions = c.starts.map((x) => new AsyncFunction('ai', 'out', 'v', x));
+      state.frameFn = c.frame.trim() ? new AsyncFunction('ai', 'out', 'v', c.frame) : null;
     } catch (e) { journal('Le programme est invalide : ' + e.message, 'err'); return; }
     state.codeCourant = c;
     state.cache = {};
+    state.vars = {};
+    state.chrono0 = Date.now();
     state.alerteLecture = false;
     state.running = true;
     lancer(fonctions);
@@ -1008,14 +1188,16 @@
     state.execution += 1;
     const id = state.execution;
     out = creerOut(id);
+    state.outImage = sortiePile(out, -1);
     state.codeDemarrage = state.codeCourant.starts.join('|--|');
     state.codeImage = state.codeCourant.frame;
     let restants = fonctions.length;
-    fonctions.forEach((f) => {
-      f(ai, out).then(() => {
-        restants -= 1;
-        if (restants === 0 && !state.frameFn && state.execution === id) terminer();
-      }, erreurProgramme);
+    const fini = () => {
+      restants -= 1;
+      if (restants === 0 && !state.frameFn && state.execution === id) terminer();
+    };
+    fonctions.forEach((f, i) => {
+      f(ai, sortiePile(out, i), state.vars).then(fini, (e) => { if (e === STOP) fini(); else erreurProgramme(e); });
     });
     if (state.frameFn) boucleImage(id);
   }
@@ -1029,8 +1211,8 @@
     if (!demarrageChange && !imageChange) return;
     let fonctions, frameFn;
     try {
-      fonctions = c.starts.map((x) => new AsyncFunction('ai', 'out', x));
-      frameFn = c.frame.trim() ? new AsyncFunction('ai', 'out', c.frame) : null;
+      fonctions = c.starts.map((x) => new AsyncFunction('ai', 'out', 'v', x));
+      frameFn = c.frame.trim() ? new AsyncFunction('ai', 'out', 'v', c.frame) : null;
     } catch (e) { return; }   // programme incomplet : on garde l'ancienne version jusqu'à la prochaine modification
     const debutImage = !!frameFn && !state.frameFn;
     state.frameFn = frameFn;
@@ -1520,5 +1702,5 @@
 
   // Accès pour les tests automatiques
   window.iaArduino = {
-    conseilIframe, dansIframe, migrer, activerModele, fabriquerId, verifierApi, state, ws, compiler, texteCode, ai, out, demarrer, arreter, simuler, activerTest, insererExemple, insererExemple2 };
+    conseilIframe, dansIframe, migrer, activerModele, fabriquerId, verifierApi, state, ws, boite, compiler, texteCode, ai, out, demarrer, arreter, simuler, activerTest, insererExemple, insererExemple2 };
 })();

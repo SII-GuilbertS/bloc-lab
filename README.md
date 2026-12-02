@@ -18,10 +18,14 @@ Sans carte ni webcam, le « mode test » simule la reconnaissance et affiche les
 | Catégorie | Blocs |
 |---|---|
 | Événements (jaune) | « quand le programme démarre » (les blocs dessous s'exécutent une fois) |
-| Contrôle (orange) | répéter indéfiniment, répéter n fois, répéter tant que, sortir de la boucle, attendre n secondes, si / alors, si / alors / sinon |
+| Contrôle (orange) | répéter indéfiniment, répéter n fois, répéter jusqu'à ce que, répéter tant que, sortir de la boucle, attendre n secondes, attendre jusqu'à ce que, si / alors, si / alors / sinon, arrêter (tout / ce script / les autres scripts) |
 | IA (violet) | « l'IA reconnaît … à plus de … % », « confiance de … », « classe la plus probable » |
-| Arduino (bleu) | mettre la broche D2–D13 à haut / bas, lire l'état de la broche, servomoteur (0–180°), sortie PWM, écrire dans le journal |
-| Opérateurs (vert) | comparaisons, et / ou / non, vrai / faux, nombres, calculs, texte |
+| Arduino (bleu-vert) | régler la broche en entrée / entrée avec pull-up / sortie, mettre la broche (D2–D13, A0–A5) à haut / bas, lire l'état de la broche, **lire la broche analogique A0–A5 (0 à 1023)**, servomoteur (0–180°), sortie PWM, écrire dans le journal |
+| Capteurs (bleu) | chronomètre (en secondes), remettre le chronomètre à zéro |
+| Opérateurs (vert) | calculs, nombre aléatoire entre a et b, comparaisons, et / ou / non, vrai / faux, reste de la division, arrondi, racine carrée et autres fonctions, borner (entre un minimum et un maximum), convertir d'une échelle à une autre (comme `map` d'Arduino), nombres, texte |
+| Variables (orange foncé) | créer une variable, mettre … à …, ajouter à … (la valeur est 0 tant qu'on n'a rien rangé dedans ; toutes les piles de blocs partagent les variables) |
+
+Les entrées analogiques et le mode des broches (dont le pull-up) demandent le programme de la carte à jour : **retéléverser** le programme dans la carte (bouton « Téléverser… ») une fois après la mise à jour de la page. Sans carte (simulation), une lecture analogique ou numérique donne 0.
 
 Les blocs ont l'allure de ceux de mBlock. Les anciens programmes enregistrés sont convertis automatiquement (« au démarrage » devient « quand le programme démarre »). L'ancien bloc « à chaque image de la webcam » n'est plus proposé, mais il fonctionne encore dans un ancien programme.
 

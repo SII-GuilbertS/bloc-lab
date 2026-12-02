@@ -8,7 +8,9 @@
     L,<broche>,<0|1>        LED / sortie numérique (0 = éteinte, 1 = allumée)
     S,<broche>,<0..180>     servomoteur (angle en degrés)
     P,<broche>,<0..255>     sortie PWM (luminosité, vitesse d'un moteur...)
-    R,<broche>,0            lecture : la carte répond « R,<broche>,<0|1> »
+    R,<broche>,0            lecture numérique : la carte répond « R,<broche>,<0|1> »
+    A,<broche>,0            lecture analogique (A0 à A5 = broches 14 à 19) : la carte répond « A,<broche>,<0..1023> »
+    M,<broche>,<0|1|2>      mode de la broche : 0 = entrée, 1 = entrée avec résistance pull-up, 2 = sortie
     ?                       la carte répond « PRET »
 
   Broches autorisées : 2 à 19 (les broches 0 et 1 servent à l'USB).
@@ -25,6 +27,9 @@ int brochesServo[NB_SERVOS];
 
 char tampon[24];
 byte nb = 0;
+
+// Broches dont le mode a été choisi avec la commande M (entrée ou pull-up) : la lecture ne le change pas.
+bool modeFixe[20];
 
 void setup() {
   Serial.begin(VITESSE);
@@ -87,6 +92,9 @@ void traiter() {
 
   if (a < 2 || a > 19) return;
 
+  // Écrire sur une broche la remet en sortie : le mode « entrée » choisi avant est oublié.
+  if (type == 'L' || type == 'S' || type == 'P') modeFixe[a] = false;
+
   switch (type) {
     case 'L':
       pinMode(a, OUTPUT);
@@ -100,11 +108,27 @@ void traiter() {
       analogWrite(a, constrain(b, 0, 255));
       break;
     case 'R':  // lecture : "R,broche,0" -> répond "R,broche,0|1"
-      pinMode(a, INPUT);
+      if (!modeFixe[a]) pinMode(a, INPUT);
       Serial.print(F("R,"));
       Serial.print(a);
       Serial.print(',');
       Serial.println(digitalRead(a));
+      break;
+    case 'A':  // lecture analogique : "A,broche,0" -> répond "A,broche,0..1023" (broches 14 à 19 = A0 à A5)
+      if (a < 14) return;
+      Serial.print(F("A,"));
+      Serial.print(a);
+      Serial.print(',');
+      Serial.println(analogRead(a));
+      break;
+    case 'M':  // mode : 0 = entrée, 1 = entrée avec pull-up, 2 = sortie
+      if (b == 2) {
+        pinMode(a, OUTPUT);
+        modeFixe[a] = false;
+      } else {
+        pinMode(a, b == 1 ? INPUT_PULLUP : INPUT);
+        modeFixe[a] = true;
+      }
       break;
   }
 }

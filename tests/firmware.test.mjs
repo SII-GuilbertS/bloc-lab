@@ -19,3 +19,8 @@ test("le programme Arduino gère les commandes L, S, P, R et refuse les broches 
   assert.match(ino, /a\s*<\s*2/);
   assert.ok(!/MAX_SERVOS/.test(ino), 'MAX_SERVOS est déjà défini par Servo.h : conflit de compilation');
 });
+
+test("le programme Arduino gère aussi les commandes A (lecture analogique) et M (mode de la broche)", () => {
+  const ino = readFileSync(new URL('../firmware/ia_arduino_recepteur/ia_arduino_recepteur.ino', import.meta.url), 'utf8');
+  for (const cas of ["case 'A'", "case 'M'", 'analogRead', 'INPUT_PULLUP']) assert.ok(ino.includes(cas), cas);
+});
