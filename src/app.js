@@ -21,7 +21,7 @@
     port: null, writer: null, reader: null, lecture: null, deconnexionVoulue: false,
     lectures: {}, alerteLecture: false, running: false, frameFn: null, execution: 0, codeCourant: { starts: [], frame: '' }, idBoucle: 0, cleSauvegarde: 'ia-arduino-programme', exercice: null, exerciceEnEdition: null, api: { disponible: false, connecte: false }, modeleUrl: '', cameraPerdue: false, enRelance: false, derniereCamera: null, minuterieCamera: null, codeDemarrage: '', codeImage: '',
     cache: {},
-    vars: {}, chrono0: Date.now()
+    vars: {}, chrono0: Date.now(), messages: ['message1'], ex: null, numPile: 100
   };
 
   /* ---------- Journal et puces ---------- */
@@ -179,6 +179,234 @@
       this.setNextStatement(true);
       this.setStyle('ct_blocks');
       this.setTooltip("« tout » arrête le programme ; « ce script » arrête seulement la pile de blocs où se trouve ce bloc ; « les autres scripts » arrête toutes les autres piles (par exemple l'autre « quand le programme démarre »).");
+    }
+  };
+  /* Messages : liste déroulante des noms déjà utilisés + « Nouveau message… ». */
+  function ajouterMessages(liste) {
+    liste.forEach((m) => { if (m && !state.messages.includes(m)) state.messages.push(m); });
+  }
+  function champMessage() {
+    return new Blockly.FieldDropdown(
+      () => state.messages.map((m) => [m, m]).concat([['Nouveau message…', '__NEW__']]),
+      (v) => {
+        if (v !== '__NEW__') return v;
+        const n = (window.prompt('Nom du nouveau message :', '') || '').trim();
+        if (!n) return null;
+        ajouterMessages([n]);
+        return n;
+      });
+  }
+  Blockly.Blocks['evt_message'] = {
+    init: function () {
+      this.appendDummyInput().appendField('quand je reçois').appendField(champMessage(), 'MSG');
+      this.setNextStatement(true);
+      this.setStyle('ev_blocks');
+      this.setTooltip("Les blocs placés dessous sont exécutés chaque fois que le message est envoyé (par le bloc « envoyer le message »).");
+    }
+  };
+  Blockly.Blocks['evt_quand'] = {
+    init: function () {
+      this.appendValueInput('COND').setCheck('Boolean').appendField('quand');
+      this.setInputsInline(true);
+      this.setNextStatement(true);
+      this.setStyle('ev_blocks');
+      this.setTooltip("Surveille la condition : les blocs dessous sont exécutés chaque fois qu'elle passe de « faux » à « vrai ».");
+    }
+  };
+  Blockly.Blocks['evt_broche'] = {
+    init: function () {
+      this.appendDummyInput()
+        .appendField('quand la broche')
+        .appendField(new Blockly.FieldDropdown(BROCHES), 'PIN')
+        .appendField('passe à')
+        .appendField(new Blockly.FieldDropdown([['haut', '1'], ['bas', '0']]), 'ETAT');
+      this.setNextStatement(true);
+      this.setStyle('ev_blocks');
+      this.setTooltip("Surveille la broche (un bouton, par exemple) : les blocs dessous sont exécutés chaque fois qu'elle change pour l'état choisi.");
+    }
+  };
+  Blockly.Blocks['evt_envoyer'] = {
+    init: function () {
+      this.appendDummyInput().appendField('envoyer le message').appendField(champMessage(), 'MSG');
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setStyle('ev_blocks');
+      this.setTooltip("Déclenche tous les blocs « quand je reçois » de ce message, puis continue sans attendre.");
+    }
+  };
+  Blockly.Blocks['evt_envoyer_attendre'] = {
+    init: function () {
+      this.appendDummyInput().appendField('envoyer le message').appendField(champMessage(), 'MSG').appendField('et attendre');
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setStyle('ev_blocks');
+      this.setTooltip("Déclenche les blocs « quand je reçois » de ce message et attend qu'ils aient fini avant de continuer.");
+    }
+  };
+  /* Texte */
+  Blockly.Blocks['txt_assembler'] = {
+    init: function () {
+      this.appendValueInput('A').appendField('assembler');
+      this.appendValueInput('B').appendField('et');
+      this.setInputsInline(true);
+      this.setOutput(true, 'String');
+      this.setStyle('op_blocks');
+      this.setTooltip('Colle deux textes (ou nombres) l\'un derrière l\'autre.');
+    }
+  };
+  Blockly.Blocks['txt_longueur'] = {
+    init: function () {
+      this.appendValueInput('T').appendField('longueur de');
+      this.setInputsInline(true);
+      this.setOutput(true, 'Number');
+      this.setStyle('op_blocks');
+      this.setTooltip('Le nombre de caractères du texte.');
+    }
+  };
+  Blockly.Blocks['txt_lettre'] = {
+    init: function () {
+      this.appendValueInput('N').setCheck('Number').appendField('lettre');
+      this.appendValueInput('T').appendField('de');
+      this.setInputsInline(true);
+      this.setOutput(true, 'String');
+      this.setStyle('op_blocks');
+      this.setTooltip('La lettre numéro n du texte (la première est la numéro 1). Vide si elle n\'existe pas.');
+    }
+  };
+  Blockly.Blocks['txt_contient'] = {
+    init: function () {
+      this.appendValueInput('T');
+      this.appendValueInput('U').appendField('contient');
+      this.setInputsInline(true);
+      this.setOutput(true, 'Boolean');
+      this.setStyle('op_blocks');
+      this.setTooltip('Vrai si le premier texte contient le second.');
+    }
+  };
+  /* Listes : une liste est une variable de type « Liste » (créée par le bouton « Créer une liste ») ; les positions commencent à 1. */
+  const champListe = () => new Blockly.FieldVariable(null, null, ['Liste'], 'Liste');
+  Blockly.Blocks['lst_ajouter'] = {
+    init: function () {
+      this.appendValueInput('X').appendField('ajouter');
+      this.appendDummyInput().appendField('à').appendField(champListe(), 'VAR');
+      this.setInputsInline(true);
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setStyle('li_blocks');
+      this.setTooltip('Ajoute un élément à la fin de la liste.');
+    }
+  };
+  Blockly.Blocks['lst_supprimer'] = {
+    init: function () {
+      this.appendValueInput('N').setCheck('Number').appendField('supprimer l\'élément');
+      this.appendDummyInput().appendField('de').appendField(champListe(), 'VAR');
+      this.setInputsInline(true);
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setStyle('li_blocks');
+      this.setTooltip('Retire l\'élément à cette position (la première est la numéro 1).');
+    }
+  };
+  Blockly.Blocks['lst_vider'] = {
+    init: function () {
+      this.appendDummyInput().appendField('supprimer tous les éléments de').appendField(champListe(), 'VAR');
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setStyle('li_blocks');
+      this.setTooltip('Vide la liste.');
+    }
+  };
+  Blockly.Blocks['lst_inserer'] = {
+    init: function () {
+      this.appendValueInput('X').appendField('insérer');
+      this.appendValueInput('N').setCheck('Number').appendField('en position');
+      this.appendDummyInput().appendField('de').appendField(champListe(), 'VAR');
+      this.setInputsInline(true);
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setStyle('li_blocks');
+      this.setTooltip('Glisse un élément à cette position ; les suivants sont décalés.');
+    }
+  };
+  Blockly.Blocks['lst_remplacer'] = {
+    init: function () {
+      this.appendValueInput('N').setCheck('Number').appendField('remplacer l\'élément');
+      this.appendDummyInput().appendField('de').appendField(champListe(), 'VAR');
+      this.appendValueInput('X').appendField('par');
+      this.setInputsInline(true);
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setStyle('li_blocks');
+      this.setTooltip('Change la valeur de l\'élément à cette position.');
+    }
+  };
+  Blockly.Blocks['lst_element'] = {
+    init: function () {
+      this.appendValueInput('N').setCheck('Number').appendField('élément');
+      this.appendDummyInput().appendField('de').appendField(champListe(), 'VAR');
+      this.setInputsInline(true);
+      this.setOutput(true, null);
+      this.setStyle('li_blocks');
+      this.setTooltip('La valeur de l\'élément à cette position (vide s\'il n\'existe pas).');
+    }
+  };
+  Blockly.Blocks['lst_longueur'] = {
+    init: function () {
+      this.appendDummyInput().appendField('longueur de').appendField(champListe(), 'VAR');
+      this.setOutput(true, 'Number');
+      this.setStyle('li_blocks');
+      this.setTooltip('Le nombre d\'éléments de la liste.');
+    }
+  };
+  Blockly.Blocks['lst_contient'] = {
+    init: function () {
+      this.appendDummyInput().appendField(champListe(), 'VAR');
+      this.appendValueInput('X').appendField('contient');
+      this.setInputsInline(true);
+      this.setOutput(true, 'Boolean');
+      this.setStyle('li_blocks');
+      this.setTooltip('Vrai si la liste contient cet élément.');
+    }
+  };
+  /* Son : un buzzer branché sur une broche (le bloc « jouer la note » attend la fin de la note). */
+  const NOTES = [['Do4', 262], ['Ré4', 294], ['Mi4', 330], ['Fa4', 349], ['Sol4', 392], ['La4', 440], ['Si4', 494],
+    ['Do5', 523], ['Ré5', 587], ['Mi5', 659], ['Fa5', 698], ['Sol5', 784], ['La5', 880], ['Si5', 988], ['Do6', 1047]]
+    .map(([n, f]) => [n, String(f)]);
+  Blockly.Blocks['son_note'] = {
+    init: function () {
+      this.appendDummyInput()
+        .appendField('jouer la note')
+        .appendField(new Blockly.FieldDropdown(NOTES), 'NOTE')
+        .appendField('sur la broche')
+        .appendField(new Blockly.FieldDropdown(BROCHES), 'PIN');
+      this.appendValueInput('DUREE').setCheck('Number').appendField('pendant');
+      this.appendDummyInput().appendField('secondes');
+      this.setInputsInline(true);
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setStyle('so_blocks');
+      this.setTooltip("Joue la note sur un buzzer, attend la fin de la note, puis coupe le son. Attention : le son empêche la sortie PWM sur les broches 3 et 11.");
+    }
+  };
+  Blockly.Blocks['son_freq'] = {
+    init: function () {
+      this.appendDummyInput().appendField('jouer sur la broche').appendField(new Blockly.FieldDropdown(BROCHES), 'PIN');
+      this.appendValueInput('FREQ').setCheck('Number').appendField('la fréquence');
+      this.appendDummyInput().appendField('Hz');
+      this.setInputsInline(true);
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setStyle('so_blocks');
+      this.setTooltip("Joue un son de cette fréquence (en hertz, de 31 à 20000) jusqu'au bloc « arrêter le son » ou jusqu'à un autre son.");
+    }
+  };
+  Blockly.Blocks['son_stop'] = {
+    init: function () {
+      this.appendDummyInput().appendField('arrêter le son de la broche').appendField(new Blockly.FieldDropdown(BROCHES), 'PIN');
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setStyle('so_blocks');
+      this.setTooltip('Coupe le buzzer.');
     }
   };
   Blockly.Blocks['ia_wait'] = {
@@ -377,14 +605,71 @@
     const v = b.workspace.getVariableById(b.getFieldValue('VAR'));
     return JSON.stringify(v ? v.name : '');
   };
-  G.forBlock['variables_get'] = function (b) { return ['(v[' + nomVariable(b) + '] ?? 0)', O.ATOMIC]; };
+  // Dans un « mes blocs », les paramètres sont des variables locales (_p0, _p1...) ; les autres variables sont globales.
+  const refVariable = (b) => {
+    const v = b.workspace.getVariableById(b.getFieldValue('VAR'));
+    const racine = b.getRootBlock();
+    if (v && racine && /^procedures_def/.test(racine.type)) {
+      const i = racine.getVars().indexOf(v.name);
+      if (i >= 0) return '_p' + i;
+    }
+    return 'v[' + nomVariable(b) + ']';
+  };
+  G.forBlock['variables_get'] = function (b) { return ['(' + refVariable(b) + ' ?? 0)', O.ATOMIC]; };
   G.forBlock['variables_set'] = function (b, g) {
-    return 'v[' + nomVariable(b) + '] = ' + (g.valueToCode(b, 'VALUE', O.NONE) || '0') + ';\n';
+    return refVariable(b) + ' = ' + (g.valueToCode(b, 'VALUE', O.NONE) || '0') + ';\n';
   };
   G.forBlock['math_change'] = function (b, g) {
-    const n = nomVariable(b);
-    return 'v[' + n + '] = (Number(v[' + n + ']) || 0) + (Number(' + (g.valueToCode(b, 'DELTA', O.NONE) || '0') + ') || 0);\n';
+    const n = refVariable(b);
+    return n + ' = (Number(' + n + ') || 0) + (Number(' + (g.valueToCode(b, 'DELTA', O.NONE) || '0') + ') || 0);\n';
   };
+  // « Mes blocs » : fonctions asynchrones rangées dans l'objet P, définies au début de chaque pile (elles voient donc « out » et « v »).
+  const defProcedure = (b, g, retour) => {
+    const params = b.getVars().map((_, i) => '_p' + i).join(', ');
+    let corps = g.statementToCode(b, 'STACK');
+    if (retour) corps += '  return ' + (g.valueToCode(b, 'RETURN', O.NONE) || 'null') + ';\n';
+    return 'P[' + JSON.stringify(b.getFieldValue('NAME')) + '] = async function (' + params + ') {\n' + corps + '};\n';
+  };
+  G.forBlock['procedures_defnoreturn'] = function (b, g) { return defProcedure(b, g, false); };
+  G.forBlock['procedures_defreturn'] = function (b, g) { return defProcedure(b, g, true); };
+  const appelProcedure = (b, g) => {
+    const nom = JSON.stringify(b.getFieldValue('NAME'));
+    const args = (b.arguments_ || []).map((_, i) => g.valueToCode(b, 'ARG' + i, O.NONE) || 'null').join(', ');
+    return '(await (P[' + nom + '] || out.procManquante(' + nom + '))(' + args + '))';
+  };
+  G.forBlock['procedures_callnoreturn'] = function (b, g) { return appelProcedure(b, g) + ';\n'; };
+  G.forBlock['procedures_callreturn'] = function (b, g) { return [appelProcedure(b, g), O.ATOMIC]; };
+  G.forBlock['procedures_ifreturn'] = function (b, g) {
+    const valeur = b.hasReturnValue_ ? (g.valueToCode(b, 'VALUE', O.NONE) || 'null') : '';
+    return 'if (' + (g.valueToCode(b, 'CONDITION', O.NONE) || 'false') + ') {\n  return ' + valeur + ';\n}\n';
+  };
+  // Messages et événements : les « chapeaux » sont rassemblés par compiler().
+  G.forBlock['evt_message'] = function () { return ''; };
+  G.forBlock['evt_quand'] = function () { return ''; };
+  G.forBlock['evt_broche'] = function () { return ''; };
+  G.forBlock['evt_envoyer'] = function (b) { return 'out.envoyer(' + JSON.stringify(b.getFieldValue('MSG')) + ');\n'; };
+  G.forBlock['evt_envoyer_attendre'] = function (b) { return 'await out.envoyerEtAttendre(' + JSON.stringify(b.getFieldValue('MSG')) + ');\n'; };
+  // Texte
+  const deux = (b, g, n, d) => g.valueToCode(b, n, O.NONE) || d;
+  G.forBlock['txt_assembler'] = function (b, g) { return ['(String(' + deux(b, g, 'A', "''") + ') + String(' + deux(b, g, 'B', "''") + '))', O.ATOMIC]; };
+  G.forBlock['txt_longueur'] = function (b, g) { return ['String(' + deux(b, g, 'T', "''") + ').length', O.MEMBER]; };
+  G.forBlock['txt_lettre'] = function (b, g) { return ['out.lettre(' + deux(b, g, 'N', '1') + ', ' + deux(b, g, 'T', "''") + ')', O.FUNCTION_CALL]; };
+  G.forBlock['txt_contient'] = function (b, g) { return ['String(' + deux(b, g, 'T', "''") + ').includes(String(' + deux(b, g, 'U', "''") + '))', O.FUNCTION_CALL]; };
+  // Listes : tableaux rangés dans « v », à partir de la position 1.
+  G.forBlock['lst_ajouter'] = function (b, g) { return 'out.liste(v, ' + nomVariable(b) + ').push(' + deux(b, g, 'X', "''") + ');\n'; };
+  G.forBlock['lst_supprimer'] = function (b, g) { return 'out.lSupprimer(v, ' + nomVariable(b) + ', ' + deux(b, g, 'N', '1') + ');\n'; };
+  G.forBlock['lst_vider'] = function (b) { return 'out.liste(v, ' + nomVariable(b) + ').length = 0;\n'; };
+  G.forBlock['lst_inserer'] = function (b, g) { return 'out.lInserer(v, ' + nomVariable(b) + ', ' + deux(b, g, 'N', '1') + ', ' + deux(b, g, 'X', "''") + ');\n'; };
+  G.forBlock['lst_remplacer'] = function (b, g) { return 'out.lRemplacer(v, ' + nomVariable(b) + ', ' + deux(b, g, 'N', '1') + ', ' + deux(b, g, 'X', "''") + ');\n'; };
+  G.forBlock['lst_element'] = function (b, g) { return ['out.lElement(v, ' + nomVariable(b) + ', ' + deux(b, g, 'N', '1') + ')', O.FUNCTION_CALL]; };
+  G.forBlock['lst_longueur'] = function (b) { return ['out.liste(v, ' + nomVariable(b) + ').length', O.MEMBER]; };
+  G.forBlock['lst_contient'] = function (b, g) { return ['out.liste(v, ' + nomVariable(b) + ').some((e) => String(e) === String(' + deux(b, g, 'X', "''") + '))', O.FUNCTION_CALL]; };
+  // Son
+  G.forBlock['son_note'] = function (b, g) {
+    return 'await out.note(' + Number(b.getFieldValue('PIN')) + ', ' + Number(b.getFieldValue('NOTE')) + ', ' + deux(b, g, 'DUREE', '0.5') + ');\n';
+  };
+  G.forBlock['son_freq'] = function (b, g) { return 'out.son(' + Number(b.getFieldValue('PIN')) + ', ' + deux(b, g, 'FREQ', '440') + ');\n'; };
+  G.forBlock['son_stop'] = function (b) { return 'out.son(' + Number(b.getFieldValue('PIN')) + ', 0);\n'; };
   G.forBlock['math_random_int'] = function (b, g) {
     return ['out.alea(' + (g.valueToCode(b, 'FROM', O.NONE) || '0') + ', ' + (g.valueToCode(b, 'TO', O.NONE) || '0') + ')', O.FUNCTION_CALL];
   };
@@ -428,10 +713,17 @@
 
   /* ---------- Blocs : espace de travail ---------- */
   const nombreAvecDefaut = (type, valeur) => ({ shadow: { type: 'math_number', fields: { NUM: valeur } } });
+  const texteAvecDefaut = (t) => ({ shadow: { type: 'text', fields: { TEXT: t } } });
   const boite = {
     kind: 'categoryToolbox',
     contents: [
-      { kind: 'category', name: 'Événements', colour: '#F5B800', contents: [{ kind: 'block', type: 'evt_start' }] },
+      { kind: 'category', name: 'Événements', colour: '#F5B800', contents: [
+        { kind: 'block', type: 'evt_start' },
+        { kind: 'block', type: 'evt_message' },
+        { kind: 'block', type: 'evt_envoyer' },
+        { kind: 'block', type: 'evt_envoyer_attendre' },
+        { kind: 'block', type: 'evt_quand' },
+        { kind: 'block', type: 'evt_broche' }] },
       { kind: 'category', name: 'Contrôle', colour: '#F28C28', contents: [
         { kind: 'block', type: 'ia_forever' },
         { kind: 'block', type: 'ctrl_repeter', inputs: { TIMES: nombreAvecDefaut('math_number', 10) } },
@@ -453,6 +745,10 @@
         { kind: 'block', type: 'ard_servo', inputs: { ANGLE: nombreAvecDefaut('math_number', 90) } },
         { kind: 'block', type: 'ard_pwm', inputs: { VAL: nombreAvecDefaut('math_number', 128) } },
         { kind: 'block', type: 'ia_journal', inputs: { TEXT: { shadow: { type: 'text', fields: { TEXT: 'bonjour' } } } } }] },
+      { kind: 'category', name: 'Son', colour: '#BB5ADB', contents: [
+        { kind: 'block', type: 'son_note', inputs: { DUREE: nombreAvecDefaut('math_number', 0.5) } },
+        { kind: 'block', type: 'son_freq', inputs: { FREQ: nombreAvecDefaut('math_number', 440) } },
+        { kind: 'block', type: 'son_stop' }] },
       { kind: 'category', name: 'Capteurs', colour: '#2F8FEB', contents: [
         { kind: 'block', type: 'cap_chrono' }, { kind: 'block', type: 'cap_raz_chrono' }] },
       { kind: 'category', name: 'Opérateurs', colour: '#52B84F', contents: [
@@ -466,8 +762,14 @@
         { kind: 'block', type: 'math_constrain', inputs: { VALUE: nombreAvecDefaut('math_number', 50), LOW: nombreAvecDefaut('math_number', 1), HIGH: nombreAvecDefaut('math_number', 100) } },
         { kind: 'block', type: 'op_map', inputs: { A: nombreAvecDefaut('math_number', 0), B: nombreAvecDefaut('math_number', 1023), C: nombreAvecDefaut('math_number', 0), D: nombreAvecDefaut('math_number', 180) } },
         { kind: 'block', type: 'math_number' },
-        { kind: 'block', type: 'text' }] },
-      { kind: 'category', name: 'Variables', colour: '#E8591A', custom: 'VARIABLE' }
+        { kind: 'block', type: 'text' },
+        { kind: 'block', type: 'txt_assembler', inputs: { A: texteAvecDefaut('bonjour '), B: texteAvecDefaut('monde') } },
+        { kind: 'block', type: 'txt_lettre', inputs: { N: nombreAvecDefaut('math_number', 1), T: texteAvecDefaut('monde') } },
+        { kind: 'block', type: 'txt_longueur', inputs: { T: texteAvecDefaut('monde') } },
+        { kind: 'block', type: 'txt_contient', inputs: { T: texteAvecDefaut('monde'), U: texteAvecDefaut('on') } }] },
+      { kind: 'category', name: 'Variables', colour: '#E8591A', custom: 'VARIABLE' },
+      { kind: 'category', name: 'Listes', colour: '#C93A3A', custom: 'LISTES' },
+      { kind: 'category', name: 'Mes blocs', colour: '#E0467C', custom: 'PROCEDURE' }
     ]
   };
 
@@ -475,11 +777,13 @@
   const COULEURS = {
     ev_blocks: ['#F5B800', '#C99700'], ct_blocks: ['#F28C28', '#C4701B'], ia_blocks: ['#8F5BD0', '#7140AE'],
     ar_blocks: ['#1FA3C4', '#14809B'], op_blocks: ['#52B84F', '#3E943C'],
-    cp_blocks: ['#2F8FEB', '#1F6DBB'], va_blocks: ['#E8591A', '#B84511']
+    cp_blocks: ['#2F8FEB', '#1F6DBB'], va_blocks: ['#E8591A', '#B84511'],
+    li_blocks: ['#C93A3A', '#A02828'], so_blocks: ['#BB5ADB', '#9A3CB9'], pr_blocks: ['#E0467C', '#B8325F']
   };
   const stylesBlocs = {};
   Object.keys(COULEURS).forEach((k) => { stylesBlocs[k] = { colourPrimary: COULEURS[k][0], colourSecondary: COULEURS[k][0], colourTertiary: COULEURS[k][1] }; });
   stylesBlocs.ev_blocks.hat = 'cap';
+  stylesBlocs.pr_blocks.hat = 'cap';
   function recolorer(type, style) {
     const def = Blockly.Blocks[type]; const init = def.init;
     def.init = function () { init.call(this); this.setStyle(style); };
@@ -489,10 +793,13 @@
   ['logic_compare', 'logic_operation', 'logic_negate', 'logic_boolean', 'math_number', 'math_arithmetic', 'text',
     'math_random_int', 'math_modulo', 'math_round', 'math_single', 'math_constrain'].forEach((t) => recolorer(t, 'op_blocks'));
   ['variables_get', 'variables_set', 'math_change'].forEach((t) => recolorer(t, 'va_blocks'));
+  ['procedures_defnoreturn', 'procedures_defreturn', 'procedures_ifreturn', 'procedures_callnoreturn', 'procedures_callreturn'].forEach((t) => recolorer(t, 'pr_blocks'));
   // Textes en français plus proches de mBlock.
   Blockly.Msg['VARIABLES_SET'] = 'mettre %1 à %2';
   Blockly.Msg['MATH_CHANGE_TITLE'] = 'ajouter à %1 : %2';
   Blockly.Msg['MATH_RANDOM_INT_TITLE'] = 'nombre aléatoire entre %1 et %2';
+  Blockly.Msg['PROCEDURES_DEFNORETURN_TITLE'] = 'définir';
+  Blockly.Msg['PROCEDURES_DEFRETURN_TITLE'] = 'définir';
   const THEME = Blockly.Theme.defineTheme('mblock', { name: 'mblock', base: Blockly.Themes.Zelos, blockStyles: stylesBlocs });
   const RETRAIT = 14;   // retrait des blocs dans une boucle (px) ; 32 par défaut
   class ConstantesMblock extends Blockly.zelos.ConstantProvider {
@@ -514,11 +821,43 @@
     move: { scrollbars: true, drag: true, wheel: false }
   });
   ws.addChangeListener(Blockly.Events.disableOrphans);
+  // Catégorie « Listes » : bouton de création + un jeu de blocs pour les listes existantes.
+  ws.registerButtonCallback('creerListe', () => {
+    const n = (window.prompt('Nom de la nouvelle liste :', '') || '').trim();
+    if (!n) return;
+    if (ws.getAllVariables().some((x) => x.name === n)) { journal('Une variable ou une liste s\'appelle déjà « ' + n + ' ».', 'err'); return; }
+    ws.createVariable(n, 'Liste');
+    ws.refreshToolboxSelection();
+  });
+  ws.registerToolboxCategoryCallback('LISTES', () => {
+    const contenu = [{ kind: 'button', text: 'Créer une liste…', callbackKey: 'creerListe' }];
+    const liste = ws.getVariablesOfType('Liste');
+    if (!liste.length) return contenu;
+    const f = { VAR: { id: liste[liste.length - 1].getId() } };
+    const nb = (n) => ({ shadow: { type: 'math_number', fields: { NUM: n } } });
+    const tx = (t) => ({ shadow: { type: 'text', fields: { TEXT: t } } });
+    return contenu.concat([
+      { kind: 'block', type: 'lst_ajouter', fields: f, inputs: { X: tx('chose') } },
+      { kind: 'block', type: 'lst_supprimer', fields: f, inputs: { N: nb(1) } },
+      { kind: 'block', type: 'lst_vider', fields: f },
+      { kind: 'block', type: 'lst_inserer', fields: f, inputs: { X: tx('chose'), N: nb(1) } },
+      { kind: 'block', type: 'lst_remplacer', fields: f, inputs: { N: nb(1), X: tx('chose') } },
+      { kind: 'block', type: 'lst_element', fields: f, inputs: { N: nb(1) } },
+      { kind: 'block', type: 'lst_longueur', fields: f },
+      { kind: 'block', type: 'lst_contient', fields: f, inputs: { X: tx('chose') } }]);
+  });
   window.addEventListener('resize', () => Blockly.svgResize(ws));
 
   /* ---------- Classes connues ---------- */
   function ajouterConnues(liste) {
     liste.forEach((c) => { if (c && !state.connues.includes(c)) state.connues.push(c); });
+  }
+  function messagesDansJson(obj, acc) {
+    if (obj && typeof obj === 'object') {
+      if (obj.fields && typeof obj.fields.MSG === 'string') acc.push(obj.fields.MSG);
+      Object.keys(obj).forEach((k) => messagesDansJson(obj[k], acc));
+    }
+    return acc;
   }
   function classesDansJson(obj, acc) {
     if (obj && typeof obj === 'object') {
@@ -583,6 +922,7 @@
   // Une pile de blocs s'arrête si ce lancement est périmé ou si « arrêter les autres scripts » l'a exclue.
   const verifier = (self) => {
     if (!vivant()) throw STOP;
+    if (self && self.annule) throw STOP;   // pile relancée par un nouveau message
     if (o.exclu !== null && self && o.exclu !== self.num) throw STOP;
   };
   const o = {
@@ -591,6 +931,17 @@
     led: (pin, on) => { delete state.cache['M' + pin]; sortie(vivant, 'L' + pin, 'L,' + pin + ',' + (on ? 1 : 0)); },
     servo: (pin, a) => { delete state.cache['M' + pin]; sortie(vivant, 'S' + pin, 'S,' + pin + ',' + clamp(Math.round(Number(a) || 0), 0, 180)); },
     pwm: (pin, v) => { delete state.cache['M' + pin]; sortie(vivant, 'P' + pin, 'P,' + pin + ',' + clamp(Math.round(Number(v) || 0), 0, 255)); },
+    son: (pin, hz) => { delete state.cache['M' + pin]; sortie(vivant, 'T' + pin, 'T,' + pin + ',' + (Number(hz) > 0 ? clamp(Math.round(Number(hz)), 31, 20000) : 0)); },
+    note: async function (pin, hz, s) { o.son(pin, hz); await this.wait(s); o.son(pin, 0); },
+    envoyer: (nom) => { envoyerMessage(id, nom); },
+    envoyerEtAttendre: async function (nom) { await envoyerMessage(id, nom); verifier(this); },
+    procManquante: (nom) => { throw new Error('Le bloc « ' + nom + ' » n\'est pas défini : place son bloc « définir » dans l\'espace de travail.'); },
+    lettre: (n, t) => { t = String(t); n = Math.round(Number(n) || 0); return n >= 1 && n <= t.length ? t[n - 1] : ''; },
+    liste: (v, nom) => (Array.isArray(v[nom]) ? v[nom] : (v[nom] = [])),
+    lSupprimer: (v, nom, n) => { n = Math.round(Number(n) || 0); const l = o.liste(v, nom); if (n >= 1 && n <= l.length) l.splice(n - 1, 1); },
+    lInserer: (v, nom, n, x) => { n = Math.round(Number(n) || 0); const l = o.liste(v, nom); l.splice(clamp(n - 1, 0, l.length), 0, x); },
+    lRemplacer: (v, nom, n, x) => { n = Math.round(Number(n) || 0); const l = o.liste(v, nom); if (n >= 1 && n <= l.length) l[n - 1] = x; },
+    lElement: (v, nom, n) => { n = Math.round(Number(n) || 0); const l = o.liste(v, nom); return n >= 1 && n <= l.length ? l[n - 1] : ''; },
     mode: (pin, m) => sortie(vivant, 'M' + pin, 'M,' + pin + ',' + clamp(Math.round(Number(m) || 0), 0, 2)),
     read: async function (pin) { return interroger(this, pin, 'R,' + pin + ',0'); },
     readAnalog: async function (pin) { return interroger(this, 'A' + pin, 'A,' + pin + ',0'); },
@@ -1122,19 +1473,27 @@
   /* ---------- Exécution du programme ---------- */
   function compiler() {
     G.init(ws);
-    const starts = []; let frame = '';
+    const starts = [], messages = [], surveillants = [];
+    let frame = '', defs = '';
     ws.getTopBlocks(true).forEach((b) => {
       const actif = b.isEnabled ? b.isEnabled() : !b.disabled;
       if (!actif) return;
       if (b.type === 'evt_start') starts.push(G.blockToCode(b));
       if (b.type === 'ia_start') starts.push(G.statementToCode(b, 'DO'));
       if (b.type === 'ia_hat') frame += G.statementToCode(b, 'DO');
+      if (b.type === 'evt_message') messages.push({ nom: b.getFieldValue('MSG'), code: G.blockToCode(b) });
+      if (b.type === 'evt_quand') surveillants.push({ cond: G.valueToCode(b, 'COND', O.NONE) || 'false', code: G.blockToCode(b) });
+      if (b.type === 'evt_broche') surveillants.push({ cond: '(await out.read(' + Number(b.getFieldValue('PIN')) + ') == ' + Number(b.getFieldValue('ETAT')) + ')', code: G.blockToCode(b) });
+      if (b.type === 'procedures_defnoreturn' || b.type === 'procedures_defreturn') defs += G.blockToCode(b);
     });
-    return { starts, frame };
+    return { starts, frame, messages, surveillants, defs, prelude: 'const P = {};\n' + defs };
   }
   function texteCode(c) {
     let s = '';
+    if (c.defs) s += '// mes blocs\n' + c.defs + '\n';
     c.starts.forEach((x) => { s += '// quand le programme démarre\n' + x + '\n'; });
+    (c.messages || []).forEach((m) => { s += '// quand je reçois « ' + m.nom + ' »\n' + m.code + '\n'; });
+    (c.surveillants || []).forEach((w) => { s += '// quand ' + w.cond + '\n' + w.code + '\n'; });
     if (c.frame.trim()) s += '// à chaque image de la webcam\n' + c.frame;
     return s.trim() ? s : "(place un bloc « quand le programme démarre » pour commencer)";
   }
@@ -1143,6 +1502,10 @@
     $('codeAffiche').textContent = texteCode(c);
     return c;
   }
+  // Ce qui, quand ça change, impose de relancer le programme (tout sauf la boucle « à chaque image »).
+  const signature = (c) => JSON.stringify([c.prelude, c.starts, c.messages, c.surveillants]);
+  const rienAExecuter = (c) => !c.starts.some((x) => x.trim()) && !c.frame.trim() && !c.surveillants.length;
+  const fabriquer = (c, code) => new AsyncFunction('ai', 'out', 'v', c.prelude + code);
   function erreurProgramme(e) {
     if (e === STOP) return;
     arreter();
@@ -1161,21 +1524,62 @@
     journal('Programme terminé (les sorties restent dans leur état).', 'info');
     majBoutons();
   }
+  // Le programme se termine tout seul quand plus aucune pile ne tourne et que rien ne surveille (image, condition).
+  function verifierFin(ex) {
+    if (state.ex === ex && state.running && ex.actives === 0 && !state.frameFn && !ex.surveillants.length) terminer();
+  }
+  // Lance une pile de blocs ; renvoie { pile, p } (p se résout à la fin de la pile, même interrompue).
+  function demarrerPile(ex, fn, num) {
+    const pile = sortiePile(ex.base, num);
+    ex.actives += 1;
+    const p = fn(ai, pile, state.vars).then(() => {}, (e) => { if (e !== STOP) erreurProgramme(e); });
+    p.then(() => { ex.actives -= 1; verifierFin(ex); });
+    return { pile, p };
+  }
+  // « envoyer le message » : relance (en annulant la précédente) chaque pile « quand je reçois ».
+  function envoyerMessage(id, nom) {
+    const ex = state.ex;
+    if (!ex || ex.id !== id || !state.running) return Promise.resolve();
+    return Promise.all(ex.gestionnaires.filter((h) => h.nom === nom).map((h) => {
+      if (h.pile) h.pile.annule = true;
+      const r = demarrerPile(ex, h.fn, ++state.numPile);
+      h.pile = r.pile;
+      return r.p;
+    }));
+  }
+  // « quand <condition> » : surveille toutes les 100 ms et lance la pile à chaque passage de faux à vrai.
+  async function boucleSurveillant(ex, w) {
+    const pile = sortiePile(ex.base, ++state.numPile);
+    let avant = false;
+    while (state.running && state.ex === ex) {
+      let vrai;
+      try { vrai = !!(await w.cond(ai, pile, state.vars)); } catch (e) { erreurProgramme(e); return; }
+      if (vrai && !avant) {
+        if (w.pile) w.pile.annule = true;
+        w.pile = demarrerPile(ex, w.fn, ++state.numPile).pile;
+      }
+      avant = vrai;
+      await sleep(100);
+    }
+  }
   function demarrer() {
     const c = recompiler();
-    if (!c.starts.some((x) => x.trim()) && !c.frame.trim()) {
+    if (rienAExecuter(c)) {
       journal("Rien à exécuter : place des blocs sous « quand le programme démarre ».", 'err');
       return;
     }
     let fonctions;
     try {
-      fonctions = c.starts.map((x) => new AsyncFunction('ai', 'out', 'v', x));
-      state.frameFn = c.frame.trim() ? new AsyncFunction('ai', 'out', 'v', c.frame) : null;
+      fonctions = c.starts.map((x) => fabriquer(c, x));
+      state.frameFn = c.frame.trim() ? fabriquer(c, c.frame) : null;
+      c.messages.forEach((m) => { m.fn = fabriquer(c, m.code); });
+      c.surveillants.forEach((w) => { w.fn = fabriquer(c, w.code); w.cond = fabriquer(c, 'return (' + w.cond + ');'); });
     } catch (e) { journal('Le programme est invalide : ' + e.message, 'err'); return; }
     state.codeCourant = c;
     state.cache = {};
     state.vars = {};
     state.chrono0 = Date.now();
+    state.numPile = 100;
     state.alerteLecture = false;
     state.running = true;
     lancer(fonctions);
@@ -1183,41 +1587,42 @@
     journal('Programme démarré' + (state.writer ? '.' : ' (simulation : aucune carte connectée).'), 'info');
     majBoutons();
   }
-  // Lance les blocs « au démarrage » et la boucle « à chaque image » (nouveau numéro d'exécution).
+  // Lance les blocs « au démarrage », les piles « quand… » et la boucle « à chaque image » (nouveau numéro d'exécution).
   function lancer(fonctions) {
     state.execution += 1;
     const id = state.execution;
     out = creerOut(id);
     state.outImage = sortiePile(out, -1);
-    state.codeDemarrage = state.codeCourant.starts.join('|--|');
-    state.codeImage = state.codeCourant.frame;
-    let restants = fonctions.length;
-    const fini = () => {
-      restants -= 1;
-      if (restants === 0 && !state.frameFn && state.execution === id) terminer();
-    };
-    fonctions.forEach((f, i) => {
-      f(ai, sortiePile(out, i), state.vars).then(fini, (e) => { if (e === STOP) fini(); else erreurProgramme(e); });
-    });
+    const c = state.codeCourant;
+    state.codeDemarrage = signature(c);
+    state.codeImage = c.frame;
+    const ex = { id, base: out, actives: 0, gestionnaires: c.messages.map((m) => ({ nom: m.nom, fn: m.fn, pile: null })),
+      surveillants: c.surveillants.map((w) => ({ cond: w.cond, fn: w.fn, pile: null })) };
+    state.ex = ex;
+    fonctions.forEach((f, i) => demarrerPile(ex, f, i));
+    ex.surveillants.forEach((w) => boucleSurveillant(ex, w));
     if (state.frameFn) boucleImage(id);
+    if (!fonctions.length) verifierFin(ex);
   }
   // Modification des blocs pendant que le programme tourne : prise en compte tout de suite.
   function appliquerModification() {
     if (!state.running) return;
     const c = recompiler();
-    state.codeCourant = c;
-    const demarrageChange = c.starts.join('|--|') !== state.codeDemarrage;
+    const demarrageChange = signature(c) !== state.codeDemarrage;
     const imageChange = c.frame !== state.codeImage;
-    if (!demarrageChange && !imageChange) return;
+    if (!demarrageChange && !imageChange) { state.codeCourant = c; return; }
     let fonctions, frameFn;
     try {
-      fonctions = c.starts.map((x) => new AsyncFunction('ai', 'out', 'v', x));
-      frameFn = c.frame.trim() ? new AsyncFunction('ai', 'out', 'v', c.frame) : null;
+      fonctions = c.starts.map((x) => fabriquer(c, x));
+      frameFn = c.frame.trim() ? fabriquer(c, c.frame) : null;
+      c.messages.forEach((m) => { m.fn = fabriquer(c, m.code); });
+      c.surveillants.forEach((w) => { w.fn = fabriquer(c, w.code); w.cond = fabriquer(c, 'return (' + w.cond + ');'); });
     } catch (e) { return; }   // programme incomplet : on garde l'ancienne version jusqu'à la prochaine modification
+    state.codeCourant = c;
     const debutImage = !!frameFn && !state.frameFn;
     state.frameFn = frameFn;
     if (!demarrageChange && !debutImage) { state.codeImage = c.frame; return; }   // seule la boucle d'image change : échange à chaud
-    if (!frameFn && !c.starts.some((x) => x.trim())) return;
+    if (rienAExecuter(c)) return;
     lancer(fonctions);
     journal('Programme modifié : nouvelle version lancée.', 'info');
   }
@@ -1227,7 +1632,7 @@
     // Éteint les LED et coupe les sorties PWM utilisées.
     Object.keys(state.cache).forEach((cle) => {
       const dernier = state.cache[cle];
-      if ((cle[0] === 'L' || cle[0] === 'P') && /,[1-9]\d*$/.test(dernier)) envoyer(cle[0] + ',' + cle.slice(1) + ',0');
+      if (/^[LPT]\d+$/.test(cle) && /,[1-9]\d*$/.test(dernier)) envoyer(cle[0] + ',' + cle.slice(1) + ',0');
     });
     state.cache = {};
     puce('puceProgramme', 'Programme : arrêté', '');
@@ -1315,6 +1720,7 @@
   function chargerDonnees(donnees) {
     ajouterConnues(donnees.classes || []);
     ajouterConnues(classesDansJson(donnees.blocs, []));
+    ajouterMessages(messagesDansJson(donnees.blocs, []));
     Blockly.serialization.workspaces.load(migrer(donnees.blocs), ws);
   }
   function sauvegardeAuto() {
@@ -1702,5 +2108,5 @@
 
   // Accès pour les tests automatiques
   window.iaArduino = {
-    conseilIframe, dansIframe, migrer, activerModele, fabriquerId, verifierApi, state, ws, boite, compiler, texteCode, ai, out, demarrer, arreter, simuler, activerTest, insererExemple, insererExemple2 };
+    conseilIframe, dansIframe, migrer, activerModele, fabriquerId, verifierApi, state, ws, boite, chargerDonnees, compiler, texteCode, ai, out, demarrer, arreter, simuler, activerTest, insererExemple, insererExemple2 };
 })();

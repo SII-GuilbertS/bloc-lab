@@ -17,15 +17,18 @@ Sans carte ni webcam, le « mode test » simule la reconnaissance et affiche les
 
 | Catégorie | Blocs |
 |---|---|
-| Événements (jaune) | « quand le programme démarre » (les blocs dessous s'exécutent une fois) |
+| Événements (jaune) | « quand le programme démarre » (les blocs dessous s'exécutent une fois), « quand je reçois un message », « envoyer le message » (avec ou sans « et attendre »), « quand \<condition\> » (à chaque passage de faux à vrai), « quand la broche passe à haut / bas » |
 | Contrôle (orange) | répéter indéfiniment, répéter n fois, répéter jusqu'à ce que, répéter tant que, sortir de la boucle, attendre n secondes, attendre jusqu'à ce que, si / alors, si / alors / sinon, arrêter (tout / ce script / les autres scripts) |
 | IA (violet) | « l'IA reconnaît … à plus de … % », « confiance de … », « classe la plus probable » |
 | Arduino (bleu-vert) | régler la broche en entrée / entrée avec pull-up / sortie, mettre la broche (D2–D13, A0–A5) à haut / bas, lire l'état de la broche, **lire la broche analogique A0–A5 (0 à 1023)**, servomoteur (0–180°), sortie PWM, écrire dans le journal |
+| Son (mauve) | jouer une note (Do4 à Do6) sur un buzzer pendant n secondes, jouer une fréquence, arrêter le son |
 | Capteurs (bleu) | chronomètre (en secondes), remettre le chronomètre à zéro |
-| Opérateurs (vert) | calculs, nombre aléatoire entre a et b, comparaisons, et / ou / non, vrai / faux, reste de la division, arrondi, racine carrée et autres fonctions, borner (entre un minimum et un maximum), convertir d'une échelle à une autre (comme `map` d'Arduino), nombres, texte |
+| Opérateurs (vert) | calculs, nombre aléatoire entre a et b, comparaisons, et / ou / non, vrai / faux, reste de la division, arrondi, racine carrée et autres fonctions, borner (entre un minimum et un maximum), convertir d'une échelle à une autre (comme `map` d'Arduino), nombres, texte, assembler deux textes, longueur d'un texte, lettre n d'un texte, « contient » |
 | Variables (orange foncé) | créer une variable, mettre … à …, ajouter à … (la valeur est 0 tant qu'on n'a rien rangé dedans ; toutes les piles de blocs partagent les variables) |
+| Listes (rouge) | « Créer une liste », ajouter, supprimer l'élément n, supprimer tous les éléments, insérer en position n, remplacer l'élément n, élément n, longueur, contient (les positions commencent à 1) |
+| Mes blocs (rose) | « définir » un bloc (avec la roue dentée on ajoute des paramètres, avec ou sans valeur retournée) ; le bloc créé apparaît dans l'onglet et s'utilise comme les autres |
 
-Les entrées analogiques et le mode des broches (dont le pull-up) demandent le programme de la carte à jour : **retéléverser** le programme dans la carte (bouton « Téléverser… ») une fois après la mise à jour de la page. Sans carte (simulation), une lecture analogique ou numérique donne 0.
+Les entrées analogiques, le mode des broches (dont le pull-up) et le son demandent le programme de la carte à jour : **retéléverser** le programme dans la carte (bouton « Téléverser… ») une fois après la mise à jour de la page. Sans carte (simulation), une lecture analogique ou numérique donne 0.
 
 Les blocs ont l'allure de ceux de mBlock. Les anciens programmes enregistrés sont convertis automatiquement (« au démarrage » devient « quand le programme démarre »). L'ancien bloc « à chaque image de la webcam » n'est plus proposé, mais il fonctionne encore dans un ancien programme.
 

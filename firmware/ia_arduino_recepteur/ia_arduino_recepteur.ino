@@ -10,6 +10,7 @@
     P,<broche>,<0..255>     sortie PWM (luminosité, vitesse d'un moteur...)
     R,<broche>,0            lecture numérique : la carte répond « R,<broche>,<0|1> »
     A,<broche>,0            lecture analogique (A0 à A5 = broches 14 à 19) : la carte répond « A,<broche>,<0..1023> »
+    T,<broche>,<hertz>      son (buzzer) : joue la fréquence demandée ; 0 = silence
     M,<broche>,<0|1|2>      mode de la broche : 0 = entrée, 1 = entrée avec résistance pull-up, 2 = sortie
     ?                       la carte répond « PRET »
 
@@ -93,7 +94,7 @@ void traiter() {
   if (a < 2 || a > 19) return;
 
   // Écrire sur une broche la remet en sortie : le mode « entrée » choisi avant est oublié.
-  if (type == 'L' || type == 'S' || type == 'P') modeFixe[a] = false;
+  if (type == 'L' || type == 'S' || type == 'P' || type == 'T') modeFixe[a] = false;
 
   switch (type) {
     case 'L':
@@ -120,6 +121,14 @@ void traiter() {
       Serial.print(a);
       Serial.print(',');
       Serial.println(analogRead(a));
+      break;
+    case 'T':  // son : "T,broche,hertz" (0 = silence). Attention : tone() empêche le PWM sur les broches 3 et 11.
+      if (b <= 0) {
+        noTone(a);
+      } else {
+        pinMode(a, OUTPUT);
+        tone(a, constrain(b, 31, 20000));
+      }
       break;
     case 'M':  // mode : 0 = entrée, 1 = entrée avec pull-up, 2 = sortie
       if (b == 2) {

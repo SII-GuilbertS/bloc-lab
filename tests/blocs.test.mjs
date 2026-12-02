@@ -171,14 +171,14 @@ test("les blocs dans une boucle sont peu décalés (retrait léger mais visible)
   for (const v of [d.boucle, d.si]) assert.ok(v >= 8 && v <= 24, 'retrait attendu entre 8 et 24 px : ' + v);
 });
 
-test("la catégorie « Démarrage » n'existe plus et « Événements » contient un seul bloc", async () => {
+test("la catégorie « Démarrage » n'existe plus et « Événements » commence par « quand le programme démarre »", async () => {
   const { page } = ctx;
   const cats = await page.evaluate(() => [...document.querySelectorAll('.blocklyToolboxCategory')].map((e) => e.textContent.trim()));
-  assert.deepEqual(cats, ['Événements', 'Contrôle', 'IA', 'Arduino', 'Capteurs', 'Opérateurs', 'Variables']);
+  assert.deepEqual(cats, ['Événements', 'Contrôle', 'IA', 'Arduino', 'Son', 'Capteurs', 'Opérateurs', 'Variables', 'Listes', 'Mes blocs']);
   await page.click('.blocklyToolboxCategory >> nth=0');
   await attendre(500);
   const blocs = await page.evaluate(() => window.iaArduino.ws.getFlyout().getWorkspace().getTopBlocks().map((b) => b.type));
-  assert.deepEqual(blocs, ['evt_start']);
+  assert.deepEqual(blocs, ['evt_start', 'evt_message', 'evt_envoyer', 'evt_envoyer_attendre', 'evt_quand', 'evt_broche']);
 });
 
 test("colonne de gauche simplifiée : 4 étapes, option A reformulée, plus de journal ni de programme Arduino", async () => {

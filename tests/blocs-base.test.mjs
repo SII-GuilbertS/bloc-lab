@@ -269,7 +269,7 @@ test("l'onglet « Variables » propose le bouton de création et les blocs varia
   const { page } = ctx;
   await nouveau(page);
   await page.evaluate(() => window.iaArduino.ws.createVariable('score'));
-  await page.click('.blocklyToolboxCategory >> nth=6');
+  await page.click('.blocklyToolboxCategory >> nth=7');
   await attendre(500);
   const types = await page.evaluate(() => window.iaArduino.ws.getFlyout().getWorkspace().getTopBlocks().map((b) => b.type));
   assert.ok(types.includes('variables_set') && types.includes('math_change') && types.includes('variables_get'), types.join());
