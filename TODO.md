@@ -1,5 +1,13 @@
 # À faire
 
+## Plateforme des profs (app.ateliers-techno.fr)
+- [x] Boutons « Enregistrer sur mon espace », « Mes exercices », « Publier (iframe) », « Exporter en HTML » ; `plateforme.json` (1.0.0) ; tests avec une fausse plateforme.
+- [ ] **Côté plateforme** : relever la limite d'imbrication (`Stockage::PROFONDEUR_MAX` = 80 : refus vers 38 blocs empilés).
+- [ ] Essayer en ligne : enregistrer, publier, lien élève, export HTML, « Mes travaux ».
+- [ ] Essayer avec le vrai matériel : carte et webcam sur le lien élève, dans une iframe Élea, et depuis la copie HTML.
+- [ ] Export SCORM : à décider après ces essais.
+- [ ] `serveur/api.php` : relever aussi la limite de 80 niveaux (longs programmes refusés).
+
 ## Exercices enregistrés sur OVH (en cours)
 - [x] Étape 1 : format d'exercice, mode élève `?exercice=`, export `.json` (fichier envoyé à la main).
 - [x] Étape 2 : `api.php` (PHP 8) + connexion enseignant + « Mes exercices » (liste, ouvrir, enregistrer, dupliquer, supprimer) + balise iframe copiable. **À tester sur OVH** (dossier de test) : https, droits d'écriture, `.htaccess`.

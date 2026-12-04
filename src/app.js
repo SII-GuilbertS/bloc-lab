@@ -1406,6 +1406,7 @@
     try {
       const m = await chargeurModele(u);
       state.modeleUrl = u;
+      state.modeleFichiers = false;
       await activerModele(m, u);
       return true;
     } catch (e) {
@@ -1446,6 +1447,7 @@
     puce('puceModele', 'Modèle : chargement…', 'attente');
     try {
       const modele = await window.tmImage.loadFromFiles(m, w, md);
+      state.modeleFichiers = true;
       await activerModele(modele, 'fichiers');
     } catch (e) {
       puce('puceModele', 'Modèle : erreur', 'erreur');
@@ -2042,6 +2044,7 @@
     state.exerciceEnEdition = { id: ex.id || '', titre: ex.titre, consigne: ex.consigne || '', modeleUrl: (ex.modele && ex.modele.url) || '', modifie: ex.modifie || '' };
     if (ex.modele && ex.modele.url) $('modelUrl').value = ex.modele.url;
     majBoutonBalise();
+    if (state.surOuvertureFichier) { state.surOuvertureFichier(ex); return; }   // sur la plateforme des profs
     journal('Exercice ouvert : « ' + ex.titre + ' ». Modifie-le, puis clique sur « Exporter comme exercice ».', 'info');
   }
   // Côté élève : la page est ouverte avec ?exercice=nom.
@@ -2055,6 +2058,16 @@
       if (!r.ok) throw new Error('erreur ' + r.status);
       ex = await r.json();
     } catch (e) { alerte('Cet exercice est introuvable. Vérifie le lien.'); journal('Exercice introuvable : ' + e.message, 'err'); return; }
+    await afficherExercice(ex, id);
+  }
+  // Côté élève, copie HTML autonome : l'exercice est écrit dans la page (export depuis la plateforme des profs).
+  async function demarrerExerciceIntegre(balise) {
+    document.body.classList.add('mode-exercice');
+    let ex = null;
+    try { ex = JSON.parse(balise.textContent); } catch (e) { /* signalé juste après */ }
+    await afficherExercice(ex, balise.dataset.id || 'integre');
+  }
+  async function afficherExercice(ex, id) {
     if (!exerciceValide(ex)) { alerte("Ce fichier n'est pas un exercice valide."); return; }
     state.exercice = ex;
     state.cleSauvegarde = 'ia-arduino-exercice-' + id;
@@ -2093,10 +2106,16 @@
 
   /* ---------- Démarrage : restauration du dernier programme ---------- */
   const idExercice = new URLSearchParams(location.search).get('exercice');
-  if (idExercice !== null) {
+  const exerciceIntegre = document.getElementById('exerciceIntegre');
+  if (window.SGINFO && idExercice !== null) {
+    // Éditeur sur la plateforme : plateforme.js ouvre l'exercice. Le brouillon habituel n'est pas écrasé.
+    state.cleSauvegarde = 'ia-arduino-plateforme-' + idExercice;
+  } else if (exerciceIntegre) {
+    demarrerExerciceIntegre(exerciceIntegre);
+  } else if (idExercice !== null) {
     demarrerModeExercice(idExercice);
   } else {
-    if (location.protocol !== 'file:') verifierApi();
+    if (location.protocol !== 'file:' && !window.SGINFO) verifierApi();
     try {
       const sauve = JSON.parse(localStorage.getItem(state.cleSauvegarde) || 'null');
       if (sauve && sauve.blocs) chargerDonnees(sauve);
@@ -2108,5 +2127,5 @@
 
   // Accès pour les tests automatiques
   window.iaArduino = {
-    conseilIframe, dansIframe, migrer, activerModele, fabriquerId, verifierApi, state, ws, boite, chargerDonnees, compiler, texteCode, ai, out, demarrer, arreter, simuler, activerTest, insererExemple, insererExemple2 };
+    journal, exerciceValide, conseilIframe, dansIframe, migrer, activerModele, fabriquerId, verifierApi, state, ws, boite, chargerDonnees, compiler, texteCode, ai, out, demarrer, arreter, simuler, activerTest, insererExemple, insererExemple2 };
 })();

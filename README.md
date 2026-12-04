@@ -93,6 +93,34 @@ Au lieu de télécharger puis d'envoyer chaque fichier, l'outil peut écrire dan
 
 **Vérifié :** les tests lancent le vrai `api.php` sur le serveur PHP local (connexion, écriture, conflits, versions, corbeille, protections) et pilotent la vraie page. **À vérifier chez toi :** le fonctionnement sur ton OVH (https, droits d'écriture sur le dossier, `.htaccess`).
 
+## Sur la plateforme des profs (https://app.ateliers-techno.fr)
+
+Sur la plateforme, chaque professeur a son compte : le mot de passe unique d'`api.php` n'y sert pas.
+
+| Bouton | Ce qu'il fait |
+|---|---|
+| **Enregistrer sur mon espace** | titre, consigne, lien du modèle (facultatif), puis enregistrement sur ton compte. Les élèves voient aussitôt la nouvelle version. |
+| **Mes exercices** | ouvrir, dupliquer, supprimer (corbeille de 30 jours) |
+| **Publier (iframe)** | le lien pour les élèves et le code iframe (avec `allow="serial; camera; fullscreen"`) |
+| **Exporter en HTML** | une page autonome contenant l'exercice, à déposer où tu veux. C'est une copie : après une modification, refais l'export. |
+| **Nouveau** | repartir d'un exercice vide |
+
+Cliquer sur un exercice dans « Mes travaux » l'ouvre dans l'éditeur. « Ouvrir… » accepte toujours un ancien fichier d'exercice `.json` : enregistre-le ensuite sur ton espace.
+
+**Modèle de l'IA :** la plateforme ne garde aucun fichier (600 Ko par exercice). Seul un modèle **par lien `https`** (ou aucun modèle) peut être enregistré. Un modèle chargé depuis des fichiers n'est pas enregistré, et un modèle rangé dans un dossier est refusé.
+
+**Copie HTML :** elle s'ouvre en mode élève, même en double-cliquant sur le fichier. Si l'exercice a un modèle par lien, Internet est nécessaire. Il n'y a pas d'export SCORM.
+
+**Déployer** (après les tests, avec les réglages du dépôt `plateforme-profs` voisin) :
+
+```powershell
+npm run deploy:plateforme
+```
+
+Avant chaque nouvelle version : monter `version` dans `plateforme.json` **et** `package.json`, et écrire `nouveautes`. La plateforme reçoit `dist/plateforme.html` (éditeur, qui charge `/sginfo-adapter.js`) et `dist/ia-arduino.html` (page élève et modèle de l'export HTML).
+
+**Vérifié** avec une fausse plateforme et un faux adaptateur. **Pas essayé** : la vraie plateforme, et la carte et la webcam dans l'iframe (Élea, ENT) avec le vrai matériel.
+
 ## Développement
 
 Prérequis : Node.js 20+.
@@ -132,7 +160,9 @@ Les fins de ligne sont gérées par `.gitattributes` (le fichier `.hex` reste en
 src/index.html, style.css, app.js   la page (HTML, styles, logique : blocs, webcam, port série, téléversement)
 firmware/ia_arduino_recepteur/      programme Arduino (.ino) : récepteur de commandes série
 firmware/ia_arduino_recepteur.hex   version compilée (Uno), embarquée dans la page pour le bouton « Téléverser »
-build.mjs                           assemble tout dans dist/ia-arduino.html
+src/plateforme.js                   boutons de la plateforme des profs (inactif sans sginfo-adapter.js)
+plateforme.json                     description de l'outil pour la plateforme (version, fichiers, exports)
+build.mjs                           assemble tout dans dist/ia-arduino.html et dist/plateforme.html
 tests/                              tests automatisés (blocs, simulation, téléversement avec fausse carte, firmware)
 CLAUDE.md                           notes pour les futures sessions de développement avec Claude Code
 ```

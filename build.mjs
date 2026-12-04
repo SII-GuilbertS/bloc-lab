@@ -28,10 +28,20 @@ for (const [marque, fichier] of Object.entries(bibliotheques)) {
   page = remplacer(page, marque, echapperScript(lire(fichier)));
 }
 page = remplacer(page, '/*__APP__*/', echapperScript(remplacer(lire('./src/app.js'), '__HEX__', hex)));
+const { version } = JSON.parse(lire('./plateforme.json'));
+page = remplacer(page, '/*__PLATEFORME__*/', echapperScript(remplacer(lire('./src/plateforme.js'), '__VERSION__', version)));
 
 mkdirSync(new URL('./dist/', import.meta.url), { recursive: true });
 writeFileSync(new URL('./dist/ia-arduino.html', import.meta.url), page);
 console.log('dist/ia-arduino.html écrit (' + Math.round(page.length / 1024) + ' Ko)');
+
+// Éditeur pour la plateforme des profs : la même page, qui charge en plus l'adaptateur de la plateforme.
+// dist/ia-arduino.html reste sans adaptateur : usage hors ligne, site personnel et page élève du lecteur.
+const iTete = page.indexOf('<head>') + '<head>'.length;
+if (iTete < '<head>'.length) throw new Error('<head> introuvable');
+const editeur = page.slice(0, iTete) + String.fromCharCode(10) + '<script src="/sginfo-adapter.js"></script>' + page.slice(iTete);
+writeFileSync(new URL('./dist/plateforme.html', import.meta.url), editeur);
+console.log('dist/plateforme.html écrit (éditeur pour la plateforme des profs, version ' + version + ')');
 
 // Dossier « site » : copie prête à déposer sur l'hébergement (OVH…), nommée index.html.
 mkdirSync(new URL('./site/', import.meta.url), { recursive: true });

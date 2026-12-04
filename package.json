@@ -1,12 +1,13 @@
 {
   "name": "bloc-lab",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Programmer une carte Arduino par blocs, avec la webcam et Teachable Machine — une seule page web en français.",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
     "test": "node build.mjs && node --test \"tests/*.test.mjs\"",
+    "deploy:plateforme": "npm test && node ../plateforme-profs/scripts/deployer-outil.mjs deployer .",
     "firmware": "node scripts/compile-firmware.mjs",
     "mot-de-passe": "node scripts/mot-de-passe.mjs"
   },

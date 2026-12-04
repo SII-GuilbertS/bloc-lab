@@ -1,0 +1,12 @@
+{
+  "id": "blocs",
+  "nom": "BlockLab",
+  "version": "1.0.0",
+  "nouveautes": "Première version sur la plateforme : enregistrer, publier en iframe et exporter en HTML.",
+  "entree": "dist/plateforme.html",
+  "lecteur": "dist/ia-arduino.html",
+  "fichiers": ["dist/plateforme.html", "dist/ia-arduino.html"],
+  "type_projet": "bloc-lab-exercice",
+  "version_schema": 1,
+  "exports": ["iframe", "html"]
+}
