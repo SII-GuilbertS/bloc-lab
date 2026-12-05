@@ -56,15 +56,12 @@ const categories = (page) => page.$$eval('.blocklyToolboxCategory, .blocklyTreeR
 const visibles = async (page, ids) => Promise.all(ids.map((id) => page.isVisible(id)));
 const ZONES_IA = ['#carteModele', '#carteCamera', '#puceModele'];
 
-// Les actions de partage sont dans le menu « Partager ▾ ».
-const partager = async (page, bouton) => { await page.click('#btnPartager'); await page.click(bouton); };
-
+// « Télécharger le projet » : le fichier produit.
 async function exporter(page) {
-  await partager(page, '#btnExporterExercice');
-  const champModele = await page.isVisible('#exModele');
-  await page.fill('#exTitre', 'Clignotant');
+  await page.evaluate(() => { document.getElementById('carteEleves').open = true; });
+  const champModele = await page.isVisible('#modeleEleves');
   const attente = page.waitForEvent('download');
-  await page.click('#formExercice button[type=submit]');
+  await page.click('#btnEnregistrer');
   const fichier = await (await attente).path();
   return { champModele, ex: JSON.parse(readFileSync(fichier, 'utf8')) };
 }
@@ -90,6 +87,17 @@ test('page légère : pas d\'IA à l\'écran, « Démarrer » marche tout de sui
     assert.equal(champModele, false);
     assert.equal(ex.mode, 'arduino');
     assert.equal(ex.modele, null);
+    // La copie HTML pour les élèves reste une page légère.
+    await page.click('#btnPlus'); await page.click('#btnExporter');
+    const [copie] = await Promise.all([page.waitForEvent('download'), page.click('#btnExportHtml')]);
+    const html = readFileSync(await copie.path(), 'utf8');
+    assert.ok(html.length < COMPLETE.length * 0.66);
+    const eleve = await ctx.newPage();
+    eleve.on('pageerror', (e) => erreurs.push(String(e)));
+    await eleve.route(adresse + '/copie.html', (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
+    await eleve.goto(adresse + '/copie.html');
+    await eleve.waitForFunction(() => window.iaArduino && window.iaArduino.ws.getAllBlocks(false).length === 2);
+    assert.deepEqual(await visibles(eleve, ['#btnPlus', '#zoneMode', '#carteCamera', '#btnRecommencer']), [false, false, false, true]);
     assert.deepEqual(erreurs, []);
   } finally { await ctx.close(); }
 });

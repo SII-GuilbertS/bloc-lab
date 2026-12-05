@@ -167,11 +167,11 @@ test("sans adaptateur (fichier, autre site, page élève) : BlockLab se comporte
       const vu = await page.evaluate(() => ({
         sgi: typeof window.SGINFO, classe: document.body.classList.contains('plateforme'),
         ajouts: document.querySelectorAll('[id^=pf]').length,
-        boutons: [...document.querySelectorAll('.barre-outils button')].filter((b) => b.offsetParent).map((b) => b.textContent.trim()),
+        boutons: [...document.querySelectorAll('header button, .barre-outils button')].filter((b) => b.offsetParent).map((b) => b.textContent.trim()),
         cle: window.iaArduino.state.cleSauvegarde
       }));
       assert.deepEqual(vu, { sgi: 'undefined', classe: false, ajouts: 0, cle: 'ia-arduino-programme',
-        boutons: ['▶ Démarrer', '■ Arrêter', 'Nouveau', 'Ouvrir…', 'Télécharger', 'Partager ▾', 'Tout effacer', '◀', '⛶'] }, url);
+        boutons: ['⬇ Télécharger le projet', 'Ouvrir…', '⋯', '▶ Démarrer', '■ Arrêter', '◀', '⛶'] }, url);
       // Le brouillon est toujours gardé et restauré.
       await poser(page, pile(1, '7'));
       await page.waitForTimeout(700);
@@ -183,15 +183,14 @@ test("sans adaptateur (fichier, autre site, page élève) : BlockLab se comporte
   }
 });
 
-test('éditeur : les boutons de la plateforme remplacent le mot de passe unique', async () => {
+test('éditeur : les boutons de la plateforme remplacent ceux du mode autonome', async () => {
   demandes.length = 0;
   const { ctx, page } = await editeur();
   try {
     for (const b of ['#pfNouveau', '#pfListeBouton', '#pfEnregistrer', '#pfPartager', '#pfPlus']) assert.equal(await page.isVisible(b), true, b);
-    for (const b of ['#btnNouveau', '#btnPartager', '#btnEnregistrer']) assert.equal(await page.isVisible(b), false, b);
+    for (const b of ['#btnPlus', '#btnNouveau', '#btnEnregistrer', '#carteEleves']) assert.equal(await page.isVisible(b), false, b);
     await page.click('#pfPlus');
-    for (const b of ['#btnOuvrir', '#btnEnregistrer', '#btnTout']) assert.equal(await page.isVisible(b), true, b);
-    assert.ok(!demandes.some((d) => d.includes('api.php')), 'api.php n’est pas interrogé');
+    for (const b of ['#btnOuvrir', '#btnEnregistrer']) assert.equal(await page.isVisible(b), true, b);
     assert.deepEqual(page.erreurs, []);
   } finally { await ctx.close(); }
 });
@@ -396,7 +395,7 @@ test('export HTML : page autonome avec l’exercice, qui s’ouvre en fichier ; 
       assert.equal(await eleve.innerText('#exConsigneAff'), consigne);
       assert.equal(await broche(eleve), '8');
       assert.equal(await eleve.isVisible('#btnRecommencer'), true);
-      assert.equal(await eleve.isVisible('#btnExporterExercice'), false);
+      assert.equal(await eleve.isVisible('#btnPlus'), false);
       await changerBroche(eleve, '4');
       await eleve.waitForTimeout(700);
       await eleve.reload(); await eleve.waitForFunction(() => window.iaArduino.state.model);

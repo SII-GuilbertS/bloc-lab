@@ -2,7 +2,7 @@
  * BlockLab sur la plateforme des profs : « Enregistrer », « Mes exercices », « Publier (iframe) »,
  * « Exporter en HTML » et le renommage depuis le nom affiché en haut à gauche.
  * Ce script ne fait RIEN si window.SGINFO (sginfo-adapter.js) est absent : hors plateforme (fichier ouvert hors ligne,
- * autre site, api.php, page élève du lecteur), l'outil se comporte comme avant. Il ne crée ses boutons et ses fenêtres
+ * autre site, page élève du lecteur), l'outil se comporte comme avant. Il ne crée ses boutons et ses fenêtres
  * que sur la plateforme.
  * Le projet enregistré est { outil: 'blocs', version_schema: 1, titre, outil_version, donnees } ; « donnees » est
  * l'exercice habituel (format 'bloc-lab-exercice'). La plateforme le publie tel quel pour les élèves.
@@ -379,7 +379,7 @@
   /* ---------- Boutons de la barre d'outils ---------- */
   document.body.classList.add('plateforme');
   const barre = document.querySelector('.barre-outils');
-  const repere = $('btnRecommencer');
+  const actions = $('actionsProjet');
   function menu(id, texte, nom, boutons) {
     const m = el('div', { class: 'menu', id: id + 'Menu' });
     const liste = el('div', { class: 'menu-liste' });
@@ -390,6 +390,8 @@
   }
   // « Télécharger » reste un fichier sur l'ordinateur : son nom doit se distinguer d'« Enregistrer ».
   $('btnEnregistrer').textContent = 'Télécharger une copie';
+  $('btnEnregistrer').className = '';
+  $('btnEnregistrer').removeAttribute('title');
   $('btnOuvrir').textContent = 'Ouvrir un fichier…';
   [
     bouton('Nouveau', nouveau, { id: 'pfNouveau' }),
@@ -399,8 +401,8 @@
       bouton('Publier (iframe)', () => surVersionEnregistree(publier), { id: 'pfPublier' }),
       bouton('Exporter en HTML', () => surVersionEnregistree(exporterHtml), { id: 'pfExporter' })
     ]),
-    menu('pfPlus', '⋯', "Plus d'actions", [$('btnOuvrir').parentNode, $('btnEnregistrer'), $('btnTout')])
-  ].forEach((e) => barre.insertBefore(e, repere));
+    menu('pfPlus', '⋯', "Plus d'actions", [$('btnOuvrir').parentNode, $('btnEnregistrer')])
+  ].forEach((e) => actions.appendChild(e));
   barre.parentNode.insertBefore(zone, barre);
 
   // L'état affiché à côté du nom.

@@ -13,21 +13,20 @@ Projet de technologie, cycle 4 (5ème), Collège Bétance. Objectif à terme : u
 
 Sans carte ni webcam, le « mode test » simule la reconnaissance et affiche les commandes dans le journal.
 
-## Nom du projet et barre d'outils
+## Le projet : son nom et ses boutons
 
-Chaque projet a **un seul nom**, affiché en haut à gauche (au départ « Projet du 5 décembre », à la date du jour). Clique dessus, tape, puis **Entrée** pour valider ou **Échap** pour annuler. Ce nom sert au fichier téléchargé, aux exercices et à l'enregistrement.
+En haut de la page : le **nom du projet**, son état, et les boutons du projet. La ligne du dessous pilote le programme (« ▶ Démarrer », « ■ Arrêter », mode, panneau, plein écran).
+
+Chaque projet a **un seul nom** (au départ « Projet du 5 décembre », à la date du jour). Clique dessus, tape, puis **Entrée** pour valider ou **Échap** pour annuler. Ce nom sert aux fichiers téléchargés.
 
 | Bouton | Ce qu'il fait |
 |---|---|
-| **Nouveau** | repartir d'un projet vide |
+| **⬇ Télécharger le projet** | un fichier au nom du projet (`mon-clignotant.json`) avec nom, consigne, modèle et blocs : c'est lui qui permet de **retravailler** |
 | **Ouvrir…** | ouvrir un fichier `.json` (projet, exercice ou ancien programme) |
-| **Télécharger** | un fichier au nom du projet (`mon-clignotant.json`) avec nom, consigne, modèle et blocs |
-| **Partager ▾** | fichier exercice pour les élèves, et avec `api.php` : enregistrer sur mon site, mes exercices, balise iframe |
-| **Tout effacer**, **◀**, **⛶** | effacer les blocs, masquer le panneau, plein écran |
+| **⋯ → Nouveau projet** | repartir d'un projet vide |
+| **⋯ → Exporter pour les élèves…** | la page HTML à leur donner (voir plus bas) |
 
-**Renommer ne fait rien perdre.** Si l'exercice est déjà enregistré (site ou plateforme), seul le nom est enregistré : même exercice, même lien, les élèves gardent leur avancement, et le programme en cours de modification n'est pas envoyé. Les fichiers et copies HTML déjà téléchargés gardent l'ancien nom.
-
-**Quand les élèves repartent-ils du programme de départ ?** Seulement quand tu enregistres un programme de départ différent (blocs, classes ou mode). Corriger le nom ou la consigne, ou déplacer un bloc, ne change rien à leur avancement.
+À côté du nom : « Brouillon gardé dans ce navigateur » (rien n'a encore été téléchargé), « ✓ Téléchargé » ou « ● Modifié depuis le dernier téléchargement ». Le brouillon reste dans le navigateur de ce PC : seul le fichier téléchargé se conserve et se transporte.
 
 ## Arduino seul (sans IA)
 
@@ -78,50 +77,31 @@ Les broches D0 et D1 sont volontairement absentes : elles servent à la liaison 
 
 **Vérifié :** les tests ouvrent la page dans une iframe `allow="serial; camera"` (adresse locale) : elle se charge sans erreur et Web Serial y est disponible. **À vérifier chez vous :** la connexion à la vraie carte et la webcam depuis votre site réel en https.
 
-## Exercices pour les élèves (`?exercice=nom`)
+## Donner un exercice aux élèves
 
-Un **exercice** est un petit fichier `.json` : titre, consigne, modèle, programme de départ.
+**Préparer (enseignant)**
+1. Donne un nom au projet et prépare le programme de départ avec les blocs.
+2. Ouvre « **Pour les élèves (professeur)** » (en bas de la colonne de gauche) et écris la consigne.
+3. Pour fournir le modèle, charge-le **par son lien** (étape 2). Un modèle chargé depuis des fichiers n'est pas mis dans la copie.
+4. **⬇ Télécharger le projet** (à garder pour le modifier plus tard), puis **⋯ → Exporter pour les élèves… → Télécharger le HTML**.
 
-**Créer un exercice (enseignant)**
-1. Prépare le programme de départ avec les blocs, et charge le modèle par son lien si tu veux qu'il soit fourni aux élèves.
-2. Clique sur **« Partager ▾ » → « Fichier exercice pour les élèves… »** : nom, nom du fichier, consigne, lien du modèle (facultatif).
-3. Un fichier `nom.json` est téléchargé. La fenêtre donne aussi la **balise iframe** à copier.
-4. Sur ton site, à côté de `index.html` (même dossier), crée un dossier `exercices` et mets-y `nom.json` (par exemple `www/atelier-blocs/exercices/nom.json`).
-5. Sans `api.php`, pour le modifier plus tard : **« Ouvrir… »** avec ce fichier, modifie, puis refais le fichier exercice avec le même nom de fichier.
+La **page HTML** contient tout l'outil et ton exercice : tu la déposes sur Éléa, l'ENT ou une clé USB. Elle s'ouvre même en double-cliquant (Chrome ou Edge) ; Internet n'est nécessaire que si le modèle vient d'un lien. C'est une **copie figée** : après une modification, refais l'export. Le **SCORM** n'est pas encore disponible.
 
-**Ce que voit l'élève** en ouvrant `https://ton-site/atelier-blocs/?exercice=nom` (ou la balise iframe) :
-- la consigne, le modèle déjà chargé, le programme de départ prêt ;
-- le nom de l'exercice en haut à gauche (non modifiable) ;
-- pas de bouton d'enregistrement ni d'export, mais un bouton « ↺ Recommencer » ;
-- sa progression est gardée dans son navigateur, **séparément pour chaque exercice** ; si tu changes le programme de départ, il est rechargé.
+**Ce que voit l'élève** : le nom (non modifiable), la consigne, le modèle déjà chargé, le programme de départ et un bouton « ↺ Recommencer ». Sa progression est gardée dans son navigateur, **séparément pour chaque exercice**. Si tu exportes une nouvelle copie, il ne repart du programme de départ que si tu as changé les blocs, les classes ou le mode (pas pour un nom ou une consigne corrigés).
 
-Le nom **du fichier** d'un exercice (celui du lien) ne contient que des lettres minuscules, des chiffres et des tirets. Un exercice ne s'ouvre pas depuis un simple fichier sur l'ordinateur : il faut un site (https).
+### Sur un site : `?exercice=nom`
 
-**Vérifié :** les tests utilisent un faux site local et un faux modèle. **À vérifier chez toi :** le chargement d'un exercice sur ton OVH en https, avec ton vrai modèle Teachable Machine et la vraie carte.
+Les exercices déjà en ligne continuent de fonctionner : à côté de `index.html`, le fichier `exercices/nom.json` (un projet téléchargé, renommé) s'ouvre chez l'élève avec `https://ton-site/atelier-blocs/?exercice=nom`, y compris dans une iframe (voir plus haut). Le nom du fichier ne contient que des lettres minuscules, des chiffres et des tirets. Cette adresse ne fonctionne que depuis un site, pas depuis un fichier ouvert sur l'ordinateur.
 
-### Enregistrer les exercices directement sur le site (PHP)
+### L'enregistrement « sur mon site » (`api.php`) a été retiré
 
-Au lieu de télécharger puis d'envoyer chaque fichier, l'outil peut écrire dans `exercices/` tout seul, grâce au petit programme `api.php` (PHP 8, hébergement OVH).
+Depuis la version 1.3.0, l'outil n'écrit plus sur le site : pour enregistrer en ligne, il y a la plateforme des profs. Si tu avais installé `api.php`, supprime `api.php`, `.htaccess` et `config.php` de ton hébergement par FTP ; garde le dossier `exercices/`.
 
-**Installation (une seule fois, d'abord dans un dossier de test sur OVH)**
-1. `npm run build` : prépare le dossier `site/` (`index.html`, `arduino.html`, `api.php`, `.htaccess`).
-2. `npm run mot-de-passe` : tu tapes ton mot de passe enseignant (10 caractères minimum, masqué) ; le fichier `site/config.php` est créé (mot de passe **haché**). Il faut PHP sur le PC (voir plus bas).
-3. Envoie par FTP, dans le même dossier du site, **ces 5 fichiers** : `index.html`, `arduino.html`, `api.php`, `.htaccess` et `config.php`. Le dossier `exercices/` est créé automatiquement.
-4. Ouvre l'outil en https, clique sur **« Partager ▾ » → « Mes exercices »**, connecte-toi, puis **« Enregistrer l'exercice actuel… »** → **« Enregistrer sur mon site »**.
-
-**Ensuite, depuis n'importe quel PC :** ouvre l'outil sur ton site, « Mes exercices », mot de passe : liste, ouvrir, dupliquer, supprimer, copier la balise iframe. Les élèves lisent directement `exercices/nom.json` (sans mot de passe, sans PHP).
-
-**Sécurité** : https obligatoire ; mot de passe haché dans `config.php` (jamais sur GitHub) ; 5 essais ratés = blocage 15 minutes ; noms de fichiers limités à `[a-z0-9-]` ; taille limitée ; aucun PHP exécutable dans `exercices/` ; les 5 dernières versions de chaque exercice sont gardées (`donnees/versions/`) et les suppressions vont dans `donnees/corbeille/` ; si l'exercice a été modifié depuis un autre PC, l'outil te prévient avant d'écraser.
-
-**Mises à jour de l'outil** : renvoie `index.html`, `arduino.html` (et `api.php` s'il a changé ; **il a changé avec le renommage**). Ne touche jamais à `config.php` ni à `exercices/`.
-
-**PHP sur le PC (pour `npm run mot-de-passe` et les tests de `api.php`)** : télécharge « PHP 8.3 x64 Non Thread Safe » (zip) sur windows.php.net, décompresse-le dans `outils/php/` (ce dossier est ignoré par git), ou indique son chemin avec la variable `PHP_PATH`. Sans PHP, `npm test` saute simplement les tests de `api.php`.
-
-**Vérifié :** les tests lancent le vrai `api.php` sur le serveur PHP local (connexion, écriture, conflits, versions, corbeille, protections) et pilotent la vraie page. **À vérifier chez toi :** le fonctionnement sur ton OVH (https, droits d'écriture sur le dossier, `.htaccess`).
+**Vérifié :** les tests ouvrent la copie HTML comme un simple fichier, avec un faux modèle. **À vérifier chez toi :** la copie déposée sur Éléa ou l'ENT, avec ton vrai modèle et la vraie carte.
 
 ## Sur la plateforme des profs (https://app.ateliers-techno.fr)
 
-Sur la plateforme, chaque professeur a son compte : le mot de passe unique d'`api.php` n'y sert pas.
+Sur la plateforme, chaque professeur a son compte. Les boutons du projet, en haut, sont alors les suivants (la consigne et le lien du modèle sont demandés à l'enregistrement).
 
 | Bouton | Ce qu'il fait |
 |---|---|
@@ -131,13 +111,13 @@ Sur la plateforme, chaque professeur a son compte : le mot de passe unique d'`ap
 | **Partager ▾ → Publier (iframe)** | le lien pour les élèves et le code iframe (avec `allow="serial; camera; fullscreen"`) |
 | **Partager ▾ → Exporter en HTML** | une page autonome contenant l'exercice, à déposer où tu veux. C'est une copie : après une modification, refais l'export. |
 | **Nouveau** | repartir d'un exercice vide |
-| **⋯** | ouvrir un fichier, télécharger une copie, tout effacer |
+| **⋯** | ouvrir un fichier, télécharger une copie |
 
 Cliquer sur un exercice dans « Mes travaux » l'ouvre dans l'éditeur. « ⋯ → Ouvrir un fichier… » accepte toujours un ancien fichier `.json` : enregistre-le ensuite sur ton espace.
 
 **Modèle de l'IA :** la plateforme ne garde aucun fichier (600 Ko par exercice). Seul un modèle **par lien `https`** (ou aucun modèle) peut être enregistré. Un modèle chargé depuis des fichiers n'est pas enregistré, et un modèle rangé dans un dossier est refusé.
 
-**Copie HTML :** elle s'ouvre en mode élève, même en double-cliquant sur le fichier. Si l'exercice a un modèle par lien, Internet est nécessaire. Il n'y a pas d'export SCORM.
+**Copie HTML :** elle s'ouvre en mode élève, même en double-cliquant sur le fichier. Si l'exercice a un modèle par lien, Internet est nécessaire. L'export SCORM n'est pas encore disponible.
 
 **Déployer** (après les tests, avec les réglages du dépôt `plateforme-profs` voisin) :
 

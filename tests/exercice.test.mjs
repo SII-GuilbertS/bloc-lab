@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 import { PAGE } from './helpers.mjs';
 
@@ -38,7 +41,7 @@ async function ouvrir(requete) {
   const erreurs = [];
   page.on('pageerror', (e) => erreurs.push(String(e)));
   page.on('dialog', (d) => d.accept());
-  await page.addInitScript(() => {
+  await ctx.addInitScript(() => {
     window.__tests = { chargerModele: async (u) => { window.__urlModele = u; return { getClassLabels: () => ['classe A', 'classe B'],
       predict: async () => [{ className: 'classe A', probability: 1 }, { className: 'classe B', probability: 0 }] }; } };
   });
@@ -50,8 +53,15 @@ const types = (page) => page.evaluate(() => window.iaArduino.ws.getAllBlocks(fal
 const broche = (page) => page.evaluate(() => window.iaArduino.ws.getAllBlocks(false).find((b) => b.type === 'ard_led').getFieldValue('PIN'));
 const changerBroche = (page, v) => page.evaluate((x) => window.iaArduino.ws.getAllBlocks(false).find((b) => b.type === 'ard_led').setFieldValue(x, 'PIN'), v);
 
-// Les actions de partage sont dans le menu « Partager ▾ ».
-const partager = async (page, bouton) => { await page.click('#btnPartager'); await page.click(bouton); };
+// Les autres actions du projet sont dans le menu « ⋯ ».
+const plus = async (page, bouton) => { await page.click('#btnPlus'); await page.click(bouton); };
+const exporterHtml = async (page) => {
+  await plus(page, '#btnExporter');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#btnExportHtml')]);
+  assert.equal(await page.isVisible('#dlgExport'), true, 'la fenêtre reste ouverte');
+  await page.click('#btnExportFermer');
+  return dl;
+};
 
 test("mode élève : consigne, modèle et programme de départ chargés", async () => {
   fichiers.demo = exercice();
@@ -63,7 +73,7 @@ test("mode élève : consigne, modèle et programme de départ chargés", async 
     assert.equal(await page.evaluate(() => window.__urlModele), 'https://tm.exemple/models/abc/');
     assert.deepEqual((await types(page)).sort(), ['ard_led', 'evt_start']);
     assert.equal(await page.isVisible('#carteModele'), false);
-    for (const b of ['#btnEnregistrer', '#btnExporterExercice', '#btnTout']) assert.equal(await page.isVisible(b), false, b);
+    for (const b of ['#btnEnregistrer', '#btnOuvrir', '#btnPlus', '#carteEleves']) assert.equal(await page.isVisible(b), false, b);
     assert.equal(await page.isVisible('#btnRecommencer'), true);
     assert.equal(await page.evaluate(() => document.title), 'Allumer la LED');
     await page.waitForFunction(() => window.iaArduino.state.analyse, null, { timeout: 5000 });
@@ -135,47 +145,54 @@ test("ouvert comme simple fichier : explication au lieu d'un échec", async () =
   await ctx.close();
 });
 
-test("enseignant : exporter un exercice puis le rouvrir pour le modifier", async () => {
-  const { ctx, page } = await ouvrir('');
+test("enseignant : la copie HTML s'ouvre seule, comme simple fichier, en mode élève", async () => {
+  const dossier = mkdtempSync(join(tmpdir(), 'blocklab-'));
+  const { ctx, page, erreurs } = await ouvrir('');
   try {
-    await page.evaluate(() => { window.iaArduino.ws.clear(); window.iaArduino.insererExemple2(); });
-    await partager(page, '#btnExporterExercice');
-    await page.fill('#exTitre', 'Le clignotant d’Émilie');
-    assert.equal(await page.inputValue('#exId'), 'le-clignotant-d-emilie');
-    await page.fill('#exConsigne', 'Fais clignoter la LED.');
-    await page.fill('#exModele', 'https://teachablemachine.withgoogle.com/models/XYZ');
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#formExercice button[type=submit]')]);
-    assert.equal(dl.suggestedFilename(), 'le-clignotant-d-emilie.json');
-    const ex = JSON.parse(readFileSync(await dl.path(), 'utf8'));
-    assert.equal(ex.format, 'bloc-lab-exercice'); assert.equal(ex.version, 1);
-    assert.equal(ex.titre, 'Le clignotant d’Émilie'); assert.equal(ex.consigne, 'Fais clignoter la LED.');
-    assert.equal(ex.modele.url, 'https://teachablemachine.withgoogle.com/models/XYZ/');
-    assert.ok(ex.blocs.blocks.blocks.length >= 1);
-    assert.match(await page.inputValue('#exBalise'), /\?exercice=le-clignotant-d-emilie" .*allow="serial; camera; fullscreen"/);
-    assert.match(await page.innerText('#exFichier'), /exercices\/le-clignotant-d-emilie\.json/);
-    await page.click('#btnFermerExercice');
-    await page.evaluate(() => window.iaArduino.ws.clear());
-    await page.setInputFiles('#fichierProgramme', { name: dl.suggestedFilename(), mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(ex)) });
-    await page.waitForFunction(() => window.iaArduino.ws.getAllBlocks(false).length > 0);
-    await partager(page, '#btnExporterExercice');
-    assert.equal(await page.inputValue('#exTitre'), 'Le clignotant d’Émilie');
-    assert.equal(await page.inputValue('#exId'), 'le-clignotant-d-emilie');
-    assert.equal(await page.inputValue('#exConsigne'), 'Fais clignoter la LED.');
-  } finally { await ctx.close(); }
-});
+    await page.evaluate(() => { window.iaArduino.ws.clear(); });
+    await page.evaluate((b) => window.iaArduino.chargerDonnees({ classes: [], blocs: b }), blocs('13'));
+    await page.fill('#nomProjet', 'Le clignotant d’Émilie'); await page.press('#nomProjet', 'Enter');
+    await page.click('#carteEleves summary');
+    await page.fill('#consigne', 'Fais clignoter </script> la LED.');
+    await page.fill('#modelUrl', 'https://tm.exemple/models/xyz');
+    await page.click('#btnChargerUrl');
+    await page.waitForFunction(() => window.iaArduino.state.model);
+    await page.waitForFunction(() => /tm\.exemple\/models\/xyz/.test(document.getElementById('modeleEleves').textContent), null, { timeout: 5000 });
 
-test("enseignant : un nom de fichier invalide est refusé", async () => {
-  const { ctx, page } = await ouvrir('');
-  try {
-    await partager(page, '#btnExporterExercice');
-    await page.fill('#exTitre', 'Test');
-    await page.fill('#exId', '../evil');
-    let telecharge = false;
-    page.on('download', () => { telecharge = true; });
-    await page.click('#formExercice button[type=submit]');
-    await page.waitForTimeout(400);
-    assert.equal(telecharge, false);
-  } finally { await ctx.close(); }
+    const un = await exporterHtml(page);
+    assert.equal(un.suggestedFilename(), 'le-clignotant-d-emilie.html');
+    const chemin = join(dossier, 'copie.html');
+    await un.saveAs(chemin);
+    const lireEx = (c) => JSON.parse(/<script type="application\/json" id="exerciceIntegre" data-id="[^"]+">(.*?)<\/script>/.exec(readFileSync(c, 'utf8'))[1]);
+    const ex = lireEx(chemin);
+    assert.match(ex.id, /^p-[a-z0-9]+$/);
+
+    const eleve = await ctx.newPage();
+    const pannes = [];
+    eleve.on('pageerror', (x) => pannes.push(String(x))); eleve.on('dialog', (d) => d.accept());
+    await eleve.goto(pathToFileURL(chemin).href);
+    await eleve.waitForFunction(() => window.iaArduino && window.iaArduino.state.model);
+    assert.equal(await nom(eleve), 'Le clignotant d’Émilie');
+    assert.equal(await eleve.innerText('#exConsigneAff'), 'Fais clignoter </script> la LED.');
+    assert.deepEqual((await types(eleve)).sort(), ['ard_led', 'evt_start']);
+    assert.equal(await eleve.evaluate(() => window.__urlModele), 'https://tm.exemple/models/xyz/');
+    for (const b of ['#btnEnregistrer', '#btnPlus', '#carteEleves']) assert.equal(await eleve.isVisible(b), false, b);
+    assert.equal(await eleve.locator('.blocklyToolboxDiv').count(), 1, 'la page copiée ne contient pas deux espaces de blocs');
+    await changerBroche(eleve, '9');
+    await eleve.waitForTimeout(700);
+    await eleve.reload(); await eleve.waitForFunction(() => window.iaArduino && window.iaArduino.state.model);
+    assert.equal(await broche(eleve), '9', "l'avancement de l'élève est gardé");
+
+    // Nouvel export sans changer le programme : même identifiant et même date, l'élève garde son avancement.
+    const deux = await exporterHtml(page);
+    await deux.saveAs(chemin);
+    assert.deepEqual([lireEx(chemin).id, lireEx(chemin).modifie], [ex.id, ex.modifie]);
+    await eleve.reload(); await eleve.waitForFunction(() => window.iaArduino && window.iaArduino.state.model);
+    assert.equal(await broche(eleve), '9');
+    await eleve.click('#btnRecommencer');
+    assert.equal(await broche(eleve), '13');
+    assert.deepEqual(pannes.concat(erreurs), []);
+  } finally { await ctx.close(); rmSync(dossier, { recursive: true, force: true }); }
 });
 
 const nom = (page) => page.inputValue('#nomProjet');
@@ -204,7 +221,7 @@ test('nom du projet : nom par défaut, modification au clic, gardé après recha
     assert.equal(await nom(page), 'Mon clignotant', 'un nom vide est ignoré');
     await page.reload(); await page.waitForFunction(() => window.iaArduino);
     assert.equal(await nom(page), 'Mon clignotant');
-    await page.click('#btnNouveau');
+    await plus(page, '#btnNouveau');
     assert.equal(await nom(page), defaut);
     assert.equal((await types(page)).length, 0);
     assert.deepEqual(erreurs, []);
@@ -218,8 +235,9 @@ test('téléchargement : le fichier porte le nom du projet et se rouvre avec ce 
     await renommer(page, 'Éclairage n°2');
     const un = await telecharger(page);
     assert.equal(un.fichier, 'eclairage-n-2.json');
-    assert.deepEqual([un.ex.format, un.ex.titre, 'id' in un.ex], ['bloc-lab-exercice', 'Éclairage n°2', false]);
-    await page.click('#btnNouveau');
+    assert.deepEqual([un.ex.format, un.ex.titre], ['bloc-lab-exercice', 'Éclairage n°2']);
+    assert.match(un.ex.id, /^p-[a-z0-9]+$/);
+    await plus(page, '#btnNouveau');
     await ouvrirFichier(page, un.fichier, un.ex);
     await page.waitForFunction(() => window.iaArduino.ws.getAllBlocks(false).length > 0);
     assert.equal(await nom(page), 'Éclairage n°2');
@@ -244,6 +262,34 @@ test("mode élève : le nom de l'exercice est affiché, sans pouvoir être modif
     await page.waitForFunction(() => window.iaArduino.state.model);
     assert.equal(await nom(page), 'Allumer la LED');
     assert.equal(await page.getAttribute('#nomProjet', 'readonly'), '');
-    for (const b of ['#btnNouveau', '#btnPartager', '#crayonNom']) assert.equal(await page.isVisible(b), false, b);
+    for (const b of ['#btnPlus', '#btnEnregistrer', '#crayonNom']) assert.equal(await page.isVisible(b), false, b);
+  } finally { await ctx.close(); }
+});
+
+test("état du projet et consigne : brouillon, téléchargé, modifié ; gardés après rechargement et rouverts depuis le fichier", async () => {
+  const { ctx, page, erreurs } = await ouvrir('');
+  const etat = () => page.innerText('#etatNom');
+  const attendre = (motif) => page.waitForFunction((m) => new RegExp(m).test(document.getElementById('etatNom').textContent), motif, { timeout: 5000 });
+  try {
+    assert.equal(await etat(), 'Brouillon gardé dans ce navigateur');
+    await page.click('#carteEleves summary');
+    await page.fill('#consigne', 'Allume la LED.');
+    const un = await telecharger(page);
+    assert.equal(un.ex.consigne, 'Allume la LED.');
+    await attendre('^✓ Téléchargé$');
+    await page.fill('#consigne', 'Autre consigne.');
+    await attendre('Modifié depuis');
+    await page.reload(); await page.waitForFunction(() => window.iaArduino);
+    assert.equal(await page.inputValue('#consigne'), 'Autre consigne.');
+    await attendre('Modifié depuis');
+    await plus(page, '#btnNouveau');
+    assert.equal(await page.inputValue('#consigne'), '');
+    assert.equal(await etat(), 'Brouillon gardé dans ce navigateur');
+    await ouvrirFichier(page, un.fichier, un.ex);
+    await page.waitForFunction(() => document.getElementById('consigne').value === 'Allume la LED.');
+    await attendre('^✓ Téléchargé$');
+    await plus(page, '#btnExporter');
+    assert.equal(await page.isEnabled('#dlgExport button:has-text("SCORM")'), false);
+    assert.deepEqual(erreurs, []);
   } finally { await ctx.close(); }
 });
