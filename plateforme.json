@@ -1,8 +1,8 @@
 {
   "id": "blocs",
   "nom": "BlockLab",
-  "version": "1.3.0",
-  "nouveautes": "Les boutons du projet sont regroupés en haut, à côté de son nom.",
+  "version": "1.4.0",
+  "nouveautes": "« Enregistrer » enregistre aussitôt. La consigne des élèves s’écrit dans la colonne de gauche.",
   "entree": "dist/plateforme.html",
   "lecteur": "dist/ia-arduino.html",
   "fichiers": ["dist/plateforme.html", "dist/ia-arduino.html"],

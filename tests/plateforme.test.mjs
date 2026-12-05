@@ -111,12 +111,17 @@ const base = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('__BD
 const projets = async (page) => Object.values((await base(page)).projets);
 const message = (page, motif) => page.waitForFunction((m) => new RegExp(m).test(document.getElementById('pfMessage').textContent), motif.source, { timeout: 5000 });
 
+async function chargerLien(page, lien) {
+  await page.fill('#modelUrl', lien);
+  await page.click('#btnChargerUrl');
+  await page.waitForFunction(() => window.iaArduino.state.model && window.iaArduino.state.modeleUrl);
+}
+// « Enregistrer » ne demande rien : le nom, la consigne et le modèle sont déjà à l'écran.
 async function enregistrer(page, { titre, consigne, modele } = {}) {
+  if (titre !== undefined) await renommer(page, titre);
+  if (consigne !== undefined) await page.fill('#consigne', consigne);
+  if (modele !== undefined) await chargerLien(page, modele);
   await page.click('#pfEnregistrer');
-  if (titre !== undefined) await page.fill('#pfTitre', titre);
-  if (consigne !== undefined) await page.fill('#pfConsigne', consigne);
-  if (modele !== undefined) await page.fill('#pfModele', modele);
-  await page.click('#pfForm button[type=submit]');
 }
 const partager = async (page, bouton) => { await page.click('#pfPartager'); await page.click(bouton); };
 const etat = (page, motif) => page.waitForFunction((m) => new RegExp(m).test(document.getElementById('etatNom').textContent), motif.source, { timeout: 5000 });
@@ -188,7 +193,7 @@ test('éditeur : les boutons de la plateforme remplacent ceux du mode autonome',
   const { ctx, page } = await editeur();
   try {
     for (const b of ['#pfNouveau', '#pfListeBouton', '#pfEnregistrer', '#pfPartager', '#pfPlus']) assert.equal(await page.isVisible(b), true, b);
-    for (const b of ['#btnPlus', '#btnNouveau', '#btnEnregistrer', '#carteEleves']) assert.equal(await page.isVisible(b), false, b);
+    for (const b of ['#btnPlus', '#btnNouveau', '#btnEnregistrer']) assert.equal(await page.isVisible(b), false, b);
     await page.click('#pfPlus');
     for (const b of ['#btnOuvrir', '#btnEnregistrer']) assert.equal(await page.isVisible(b), true, b);
     assert.deepEqual(page.erreurs, []);
@@ -201,6 +206,12 @@ test('enregistrer : format attendu, « modifie » renouvelé à chaque fois', as
     await poser(page, pile(1));
     await enregistrer(page, { titre: 'Allumer la LED', consigne: 'Allume la LED 13.', modele: 'https://tm.exemple/models/abc' });
     await message(page, /Enregistré sur ton espace/);
+    assert.equal(await page.locator('dialog[open]').count(), 0, 'aucune fenêtre');
+    await etat(page, /✓ Enregistré/);
+    await page.fill('#consigne', 'Autre');
+    await etat(page, /Modifications non enregistrées/);
+    await page.fill('#consigne', 'Allume la LED 13.');
+    await etat(page, /✓ Enregistré/);
     const [p] = await projets(page);
     assert.match(p.id, /^[0-9a-f]{32}$/);
     assert.deepEqual([p.outil, p.version_schema, p.titre, p.outil_version], ['blocs', 1, 'Allumer la LED', MANIFESTE.version]);
@@ -222,28 +233,22 @@ test('enregistrer : format attendu, « modifie » renouvelé à chaque fois', as
 test('modèle : lien https ou rien ; fichiers et dossier signalés', async () => {
   const { ctx, page } = await editeur();
   try {
-    await page.click('#pfEnregistrer');
-    await page.fill('#pfTitre', 'T');
-    await page.fill('#pfModele', 'http://tm.exemple/abc/');
-    await page.click('#pfForm button[type=submit]');
-    assert.match(await page.innerText('#pfErreur'), /https/);
-    await page.click('#pfForm button[type=button]');
+    await poser(page, pile(1));
+    await enregistrer(page, { titre: 'T', modele: 'http://tm.exemple/abc/' });
+    await message(page, /doit commencer par https/);
+    assert.equal((await projets(page)).length, 0);
+    await page.click('#btnRetirerModele');
     await page.evaluate(() => { window.iaArduino.state.modeleFichiers = true; });
-    await page.click('#pfEnregistrer');
-    assert.match(await page.innerText('#pfAvisFichiers'), /ne sera pas enregistré/);
-    await page.click('#pfForm button[type=button]');
+    await enregistrer(page);
+    await message(page, /Enregistré sur ton espace.*depuis des fichiers n'est pas enregistré/);
+    assert.equal((await projets(page))[0].donnees.modele, null);
     // Un fichier d'exercice avec un modèle rangé dans un dossier
     const ex = { format: 'bloc-lab-exercice', version: 1, id: 'demo', titre: 'Avec dossier', consigne: '', modele: { dossier: true }, classes: [], blocs: pile(1), modifie: 'x' };
     await page.setInputFiles('#fichierProgramme', { name: 'demo.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(ex)) });
     await message(page, /rangé dans un dossier/);
-    await page.click('#pfEnregistrer');
-    await page.click('#pfForm button[type=submit]');
-    assert.match(await page.innerText('#pfErreur'), /ne garde aucun fichier/);
-    assert.equal((await projets(page)).length, 0);
-    await page.check('#pfSansModele');
-    await page.click('#pfForm button[type=submit]');
-    await message(page, /Enregistré sur ton espace/);
-    assert.equal((await projets(page))[0].donnees.modele, null);
+    await enregistrer(page);
+    await message(page, /Enregistré sur ton espace : « Avec dossier ».*rangé dans un dossier/);
+    assert.equal((await projets(page)).find((p) => p.titre === 'Avec dossier').donnees.modele, null);
     assert.deepEqual(page.erreurs, []);
   } finally { await ctx.close(); }
 });
@@ -269,6 +274,8 @@ test('Mes exercices : ouvrir, dupliquer, supprimer ; ?exercice=<id> depuis « Me
     await message(autre, /Ouvert depuis ton espace/);
     assert.equal(await broche(autre), '13');
     assert.equal(await autre.inputValue('#nomProjet'), 'Mon exercice');
+    assert.equal(await autre.inputValue('#consigne'), '');
+    await etat(autre, /✓ Enregistré/);
     assert.equal(await autre.evaluate(() => document.body.classList.contains('mode-exercice')), false, "c'est l'éditeur, pas la page élève");
     await autre.waitForTimeout(600);
     assert.equal(await autre.evaluate(() => localStorage.getItem('ia-arduino-programme')), 'brouillon');
@@ -375,11 +382,10 @@ test('export HTML : page autonome avec l’exercice, qui s’ouvre en fichier ; 
   try {
     await poser(page, pile(1, '8'));
     const consigne = 'Piège </script><b>gras</b> $& $1';
-    await partager(page, '#pfExporter');   // pas encore enregistré : on demande d'abord le titre
-    await page.fill('#pfTitre', 'Ma copie été');
-    await page.fill('#pfConsigne', consigne);
-    await page.fill('#pfModele', 'https://tm.exemple/models/abc/');
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#pfForm button[type=submit]')]);
+    await renommer(page, 'Ma copie été');
+    await page.fill('#consigne', consigne);
+    await chargerLien(page, 'https://tm.exemple/models/abc/');
+    const [dl] = await Promise.all([page.waitForEvent('download'), partager(page, '#pfExporter')]);   // pas encore enregistré : fait d'office
     assert.equal(dl.suggestedFilename(), 'ma-copie-ete.html');
     await message(page, /Copie HTML téléchargée/);
     const [p] = await projets(page);
@@ -429,10 +435,8 @@ test("mode « Arduino seul » : enregistré avec l'exercice, rétabli à l'ouver
   try {
     await page.selectOption('#choixMode', 'arduino');
     await poser(page, pile(1));
-    await page.click('#pfEnregistrer');
-    assert.equal(await page.isVisible('#pfModele'), false);
-    await page.fill('#pfTitre', 'Sans IA');
-    await page.click('#pfForm button[type=submit]');
+    assert.equal(await page.isVisible('#modeleEleves'), false);
+    await enregistrer(page, { titre: 'Sans IA' });
     await message(page, /Enregistré sur ton espace/);
     const p = (await projets(page))[0];
     assert.equal(p.donnees.mode, 'arduino');
@@ -485,9 +489,7 @@ test('renommer : échec signalé puis nouvel essai ; jamais enregistré = rien n
     await renommer(page, 'Brouillon');
     await etat(page, /Pas encore enregistré/);
     assert.equal((await projets(page)).length, 0);
-    await page.click('#pfEnregistrer');
-    assert.equal(await page.inputValue('#pfTitre'), 'Brouillon');
-    await page.click('#pfForm button[type=submit]');
+    await enregistrer(page);
     await etat(page, /✓ Enregistré/);
     await page.evaluate(() => localStorage.setItem('__panne', 'reseau'));
     await renommer(page, 'Hors ligne');
