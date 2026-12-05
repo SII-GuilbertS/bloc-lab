@@ -55,16 +55,19 @@ test("panneau de gauche : replié, blocs plus larges, choix mémorisé", async (
   } finally { await ctx.close(); }
 });
 
+// Le libellé change à l'événement « fullscreenchange », un peu après document.fullscreenElement : on l'attend.
+const libelle = (page, attendu) => page.waitForFunction((a) => document.getElementById('btnPleinEcran').getAttribute('aria-label') === a, attendu, { timeout: 5000 });
+
 test("plein écran : le bouton entre et sort du plein écran", async () => {
   const { ctx, page } = await ouvrir('/outil.html');
   try {
     await page.waitForFunction(() => window.iaArduino);
     await page.click('#btnPleinEcran');
     await page.waitForFunction(() => !!document.fullscreenElement, null, { timeout: 5000 });
-    assert.equal(await page.getAttribute('#btnPleinEcran', 'aria-label'), 'Quitter le plein écran');
+    await libelle(page, 'Quitter le plein écran');
     await page.click('#btnPleinEcran');
     await page.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 });
-    assert.equal(await page.getAttribute('#btnPleinEcran', 'aria-label'), 'Plein écran');
+    await libelle(page, 'Plein écran');
   } finally { await ctx.close(); }
 });
 
