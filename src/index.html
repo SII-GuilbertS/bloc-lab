@@ -135,6 +135,21 @@
 </section>
 </main>
 
+<dialog id="dlgNouveau">
+  <form method="dialog">
+    <h2>Nouveau projet</h2>
+    <p class="aide" id="nvAvis">Le programme à l'écran sera effacé (annule et télécharge-le si tu veux le garder).</p>
+    <label for="nvCarte">Choisis ta carte</label>
+    <select id="nvCarte"><option value="arduino">Arduino</option></select>
+    <label class="case"><input type="checkbox" id="nvIa"> Utiliser aussi l'IA image (webcam + Teachable Machine)</label>
+    <p class="aide">Case décochée : les blocs pour piloter la carte. Case cochée : la carte et la reconnaissance d'images.</p>
+    <div class="ligne" style="margin-top:14px">
+      <button type="submit" class="principal" id="btnCreer" value="creer">Créer le projet</button>
+      <button type="submit" id="btnAnnulerNouveau" value="annuler">Annuler</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="dlgExport">
   <h2>Exporter pour les élèves</h2>
   <p class="aide" id="expInfo"></p>

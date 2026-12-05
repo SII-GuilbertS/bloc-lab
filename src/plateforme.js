@@ -206,6 +206,7 @@
       oublier();
       app.viderProjet();
       dire('Nouveau projet : donne-lui un nom (en haut), assemble tes blocs, puis « Enregistrer ».', 'ok');
+      app.demanderNouveau(true);   // carte et IA image
       return true;   // vidé sur place, sans recharger la page
     },
     ouvrirFichier: () => $('fichierProgramme').click(),

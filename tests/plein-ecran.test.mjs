@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
+import { accueil } from './helpers.mjs';
 
 const OUTIL = readFileSync(new URL('../dist/ia-arduino.html', import.meta.url));
 // Le site hôte (localhost) et l'outil (127.0.0.1) sont d'origines différentes, comme sur un vrai site.
@@ -40,6 +41,7 @@ test("panneau de gauche : replié, blocs plus larges, choix mémorisé", async (
   const { ctx, page, erreurs } = await ouvrir('/outil.html');
   try {
     await page.waitForFunction(() => window.iaArduino);
+    await accueil(page);
     const avant = await largeurBlocs(page);
     assert.equal(await page.isVisible('aside'), true);
     assert.equal(await page.getAttribute('#btnPanneau', 'aria-label'), 'Masquer le panneau');
@@ -62,6 +64,7 @@ test("plein écran : le bouton entre et sort du plein écran", async () => {
   const { ctx, page } = await ouvrir('/outil.html');
   try {
     await page.waitForFunction(() => window.iaArduino);
+    await accueil(page);
     await page.click('#btnPleinEcran');
     await page.waitForFunction(() => !!document.fullscreenElement, null, { timeout: 5000 });
     await libelle(page, 'Quitter le plein écran');
@@ -76,6 +79,7 @@ test("iframe avec « fullscreen » : l'outil passe en plein écran dans le site"
   try {
     const cadre = page.frame({ url: /outil\.html/ });
     await cadre.waitForFunction(() => window.iaArduino);
+    await accueil(cadre);
     assert.equal(await cadre.evaluate(() => document.fullscreenEnabled), true);
     await cadre.click('#btnPleinEcran');
     await page.waitForFunction(() => document.fullscreenElement && document.fullscreenElement.id === 'atelier', null, { timeout: 5000 });
@@ -89,6 +93,7 @@ test("iframe sans « fullscreen » : message clair au lieu d'un bouton muet", as
   try {
     const cadre = page.frame({ url: /outil\.html/ });
     await cadre.waitForFunction(() => window.iaArduino);
+    await accueil(cadre);
     assert.equal(await cadre.evaluate(() => document.fullscreenEnabled), false);
     await cadre.click('#btnPleinEcran');
     await cadre.waitForFunction(() => document.getElementById('alerte').style.display === 'block');

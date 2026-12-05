@@ -6,7 +6,7 @@ Projet de technologie, cycle 4 (5ème), Collège Bétance. Objectif à terme : u
 
 ## Utilisation (élèves et professeur)
 
-1. Ouvrir `dist/ia-arduino.html` dans Chrome ou Edge (double-clic, aucune installation).
+1. Ouvrir `dist/ia-arduino.html` dans Chrome ou Edge (double-clic, aucune installation). À la première visite, choisir la carte et cocher « IA image » pour suivre les étapes ci-dessous.
 2. **Étape 1 :** brancher la carte, cliquer sur « ⬆ Téléverser le programme dans la carte » (une seule fois par carte), puis « Connecter la carte ».
 3. **Étape 2 :** charger un modèle Teachable Machine (fichier `.zip` exporté en TensorFlow.js, ou lien du modèle).
 4. **Étape 3 :** assembler les blocs, puis « ▶ Démarrer ».
@@ -23,10 +23,19 @@ Chaque projet a **un seul nom** (au départ « Projet du 5 décembre », à la d
 |---|---|
 | **⬇ Télécharger le projet** | un fichier au nom du projet (`mon-clignotant.json`) avec nom, consigne, modèle et blocs : c'est lui qui permet de **retravailler** |
 | **Ouvrir…** | ouvrir un fichier `.json` (projet, exercice ou ancien programme) |
-| **⋯ → Nouveau projet** | repartir d'un projet vide |
+| **⋯ → Nouveau projet** | repartir d'un projet vide, après avoir choisi la carte (voir ci-dessous) |
 | **⋯ → Exporter pour les élèves…** | la page HTML à leur donner (voir plus bas) |
 
 À côté du nom : « Brouillon gardé dans ce navigateur » (rien n'a encore été téléchargé), « ✓ Téléchargé » ou « ● Modifié depuis le dernier téléchargement ». Le brouillon reste dans le navigateur de ce PC : seul le fichier téléchargé se conserve et se transporte.
+
+## Nouveau projet : la carte et l'IA image
+
+À la première visite, puis à chaque **⋯ → Nouveau projet**, une fenêtre demande :
+
+- **la carte** : pour le moment, seulement « Arduino » ;
+- la case **« Utiliser aussi l'IA image »** : décochée, on pilote la carte Arduino avec les blocs ; cochée, on a en plus la webcam, le modèle Teachable Machine et les blocs « IA ».
+
+La case propose le dernier choix fait (décochée la première fois). La page `dist/arduino.html`, toujours sans IA, et les pages élèves n'affichent pas cette fenêtre.
 
 ## Arduino seul (sans IA)
 

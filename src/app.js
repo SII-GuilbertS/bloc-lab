@@ -1828,10 +1828,44 @@
     majEtatProjet();
   }
   function nouveauProjet() {
+    if (!PAGE_SANS_IA) { demanderNouveau(false); return; }
     if (ws.getAllBlocks(false).length && state.telecharge !== empreinte() && !confirm("Commencer un nouveau projet ? Le programme à l'écran sera effacé (pense à le télécharger si tu veux le garder).")) return;
     viderProjet();
     journal('Nouveau projet : assemble tes blocs.', 'info');
   }
+  // Fenêtre « Nouveau projet » : la carte, et l'IA image si on la coche. « dejaVide » : il n'y a plus rien à
+  // annuler (première visite, ou projet déjà vidé par la barre de la plateforme) : la fermer crée le projet.
+  let nouveauDejaVide = false, nouveauEnAttente = false;
+  function demanderNouveau(dejaVide) {
+    if (PAGE_SANS_IA) return;
+    nouveauDejaVide = dejaVide;
+    let ia = false;
+    try { ia = localStorage.getItem('ia-arduino-mode') === 'ia'; } catch (e) { /* case décochée */ }
+    $('nvIa').checked = ia;
+    $('nvAvis').style.display = !dejaVide && ws.getAllBlocks(false).length && state.telecharge !== empreinte() ? '' : 'none';
+    $('btnAnnulerNouveau').style.display = dejaVide ? 'none' : '';
+    nouveauEnAttente = true;
+    $('dlgNouveau').showModal();
+  }
+  function repondreNouveau(creer) {
+    if (!nouveauEnAttente) return;
+    nouveauEnAttente = false;
+    if ($('dlgNouveau').open) $('dlgNouveau').close();
+    if (creer || nouveauDejaVide) creerProjet();
+  }
+  function creerProjet() {
+    const ia = $('nvIa').checked;
+    viderProjet();
+    alerte('');
+    appliquerMode(ia ? 'ia' : 'arduino');
+    memoriserMode();
+    journal(ia ? 'Nouveau projet Arduino avec IA image : connecte la carte, charge le modèle, puis assemble tes blocs.'
+      : 'Nouveau projet Arduino : connecte la carte, puis assemble tes blocs.', 'info');
+  }
+  // Les boutons agissent tout de suite : l'événement « close » arrive plus tard, il ne sert que pour Échap.
+  $('btnCreer').addEventListener('click', (e) => { e.preventDefault(); repondreNouveau(true); });
+  $('btnAnnulerNouveau').addEventListener('click', (e) => { e.preventDefault(); repondreNouveau(false); });
+  $('dlgNouveau').addEventListener('close', () => { if (!$('dlgNouveau').open) repondreNouveau(false); });
 
   /* ---------- Menus déroulants de la barre d'outils ---------- */
   function majMenus(ouvreur) {
@@ -1891,7 +1925,7 @@
     }
   }
   function sauvegardeAuto() {
-    try { localStorage.setItem(state.cleSauvegarde, JSON.stringify({ version: 1, classes: state.connues, blocs: Blockly.serialization.workspaces.save(ws), modifie: state.exercice ? state.exercice.modifie : undefined, titre: state.titre, consigne: state.consigne, telecharge: state.telecharge || undefined, edition: state.exerciceEnEdition || undefined })); }
+    try { localStorage.setItem(state.cleSauvegarde, JSON.stringify({ version: 1, mode: state.mode, classes: state.connues, blocs: Blockly.serialization.workspaces.save(ws), modifie: state.exercice ? state.exercice.modifie : undefined, titre: state.titre, consigne: state.consigne, telecharge: state.telecharge || undefined, edition: state.exerciceEnEdition || undefined })); }
     catch (e) { /* stockage indisponible : sans importance */ }
   }
   let minuterieSauvegarde = null, minuterieModification = null;
@@ -2016,7 +2050,12 @@
     }
     alerte('');
     appliquerMode(mode);
+    memoriserMode();
+  }
+  // Le choix reste avec le brouillon, et sert de proposition au prochain nouveau projet.
+  function memoriserMode() {
     try { localStorage.setItem('ia-arduino-mode', state.mode); } catch (e) { /* sans importance */ }
+    sauvegardeAuto();
   }
   $('choixMode').addEventListener('change', (e) => choisirMode(e.target.value));
 
@@ -2145,9 +2184,12 @@
   } else if (idExercice !== null) {
     demarrerModeExercice(idExercice);
   } else {
+    let premiereVisite = !PAGE_SANS_IA;
     try {
       const sauve = JSON.parse(localStorage.getItem(state.cleSauvegarde) || 'null');
       if (sauve && sauve.blocs) {
+        premiereVisite = false;
+        if (sauve.mode) appliquerMode(sauve.mode);
         chargerDonnees(sauve);
         if (sauve.titre) definirTitre(sauve.titre);
         definirConsigne(sauve.consigne);
@@ -2155,15 +2197,16 @@
         state.exerciceEnEdition = sauve.edition || null;
       }
     } catch (e) { /* rien à restaurer */ }
+    if (premiereVisite) demanderNouveau(true);
   }
   recompiler();
   majPuceCarte();
   majEtatProjet(); setInterval(majEtatProjet, 700);
-  journal(sansIa() ? 'Bienvenue ! Connecte la carte, assemble les blocs, puis clique sur Démarrer.'
+  if (!$('dlgNouveau').open) journal(sansIa() ? 'Bienvenue ! Connecte la carte, assemble les blocs, puis clique sur Démarrer.'
     : 'Bienvenue ! Étape 1 : connecte la carte. Étape 2 : charge le modèle. Étape 3 : assemble les blocs, puis clique sur Démarrer.', 'info');
 
   // Accès pour les tests automatiques
   window.iaArduino = {
     journal, appliquerMode, sansIa, exerciceValide, conseilIframe, dansIframe, migrer, activerModele, fabriquerId, definirConsigne, modeleDuProjet, sauvegardeAuto, state, ws, boite, chargerDonnees, compiler, texteCode, ai, out, demarrer, arreter, simuler, activerTest, insererExemple, insererExemple2,
-    definirTitre, nomParDefaut, etatNom, viderProjet, signatureDepart, telecharger };
+    definirTitre, nomParDefaut, etatNom, viderProjet, demanderNouveau, signatureDepart, telecharger };
 })();

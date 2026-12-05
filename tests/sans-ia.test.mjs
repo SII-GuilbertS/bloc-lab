@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
-import { ouvrirPage, journal, charger } from './helpers.mjs';
+import { journal, charger, accueil } from './helpers.mjs';
 
 // Mode « Arduino seul » : page légère dist/arduino.html et choix « Mode » de la page complète.
 // Sans carte réelle : les commandes sont lues dans le journal (simulation).
@@ -42,13 +42,14 @@ test.before(async () => {
 });
 test.after(async () => { await navigateur.close(); serveur.close(); });
 
-async function ouvrir(chemin) {
+async function ouvrir(chemin, neuve = false) {
   const ctx = await navigateur.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true });
   const page = await ctx.newPage();
   const erreurs = [];
   page.on('pageerror', (e) => erreurs.push(String(e)));
   await page.goto(adresse + chemin);
   await page.waitForFunction(() => window.iaArduino);
+  if (!neuve) await accueil(page);
   await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
   return { ctx, page, erreurs };
 }
@@ -168,4 +169,81 @@ test('le journal de la page légère ne parle pas de modèle', async () => {
   const { ctx, page } = await ouvrir('/arduino.html');
   try { assert.doesNotMatch(await journal(page), /modèle/); }
   finally { await ctx.close(); }
+});
+
+const recharger = async (page) => { await page.reload(); await page.waitForFunction(() => window.iaArduino); };
+const ouverte = (page) => page.isVisible('#dlgNouveau');
+
+test('première visite : on choisit sa carte ; sans cocher « IA image », la carte seule', async () => {
+  const { ctx, page, erreurs } = await ouvrir('/', true);
+  try {
+    assert.equal(await ouverte(page), true);
+    assert.deepEqual(await page.locator('#nvCarte option').allInnerTexts(), ['Arduino']);
+    assert.equal(await page.isChecked('#nvIa'), false);
+    assert.deepEqual(await visibles(page, ['#btnAnnulerNouveau', '#nvAvis']), [false, false]);
+    await page.click('#btnCreer');
+    assert.deepEqual(await visibles(page, ZONES_IA), [false, false, false]);
+    assert.ok(!(await categories(page)).includes('IA'));
+    assert.equal(await page.isEnabled('#btnDemarrer'), true);
+    await recharger(page);
+    assert.equal(await ouverte(page), false, 'la fenêtre ne revient pas');
+    assert.equal(await page.evaluate(() => window.iaArduino.sansIa()), true);
+    assert.deepEqual(erreurs, []);
+  } finally { await ctx.close(); }
+});
+
+test('première visite : Échap crée le projet avec la case telle qu’elle est', async () => {
+  const { ctx, page } = await ouvrir('/', true);
+  try {
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => window.iaArduino.sansIa());
+    assert.equal(await ouverte(page), false);
+  } finally { await ctx.close(); }
+});
+
+test('« Nouveau projet » : annuler ne change rien, cocher « IA image » ajoute l’IA', async () => {
+  const { ctx, page, erreurs } = await ouvrir('/', true);
+  const nouveau = async () => { await page.click('#btnPlus'); await page.click('#btnNouveau'); };
+  try {
+    await page.click('#btnCreer');
+    await charger(page, led);
+    for (const fermer of [() => page.click('#btnAnnulerNouveau'), () => page.keyboard.press('Escape')]) {
+      await nouveau();
+      assert.deepEqual(await visibles(page, ['#btnAnnulerNouveau', '#nvAvis']), [true, true]);
+      await page.check('#nvIa');
+      await fermer();
+      assert.equal(await ouverte(page), false);
+      assert.equal(await page.evaluate(() => window.iaArduino.ws.getAllBlocks(false).length), 2, 'le programme reste');
+      assert.equal(await page.evaluate(() => window.iaArduino.sansIa()), true);
+    }
+    await nouveau();
+    assert.equal(await page.isChecked('#nvIa'), false, 'le dernier choix est proposé');
+    await page.check('#nvIa');
+    await page.click('#btnCreer');
+    assert.equal(await page.evaluate(() => window.iaArduino.ws.getAllBlocks(false).length), 0);
+    assert.deepEqual(await visibles(page, ZONES_IA), [true, true, true]);
+    assert.ok((await categories(page)).includes('IA'));
+    await recharger(page);
+    assert.equal(await page.evaluate(() => window.iaArduino.sansIa()), false);
+    await nouveau();
+    assert.equal(await page.isChecked('#nvIa'), true);
+    assert.deepEqual(erreurs, []);
+  } finally { await ctx.close(); }
+});
+
+test('le brouillon garde son choix, même si le dernier choix mémorisé est différent', async () => {
+  const { ctx, page } = await ouvrir('/');
+  try {
+    await page.evaluate(() => localStorage.setItem('ia-arduino-mode', 'arduino'));
+    await recharger(page);
+    assert.equal(await page.evaluate(() => window.iaArduino.sansIa()), false);
+  } finally { await ctx.close(); }
+});
+
+test('ni la page légère ni un exercice élève ne demandent la carte', async () => {
+  for (const chemin of ['/arduino.html', '/?exercice=seul', '/?exercice=ancien']) {
+    const { ctx, page } = await ouvrir(chemin, true);
+    try { assert.equal(await ouverte(page), false, chemin); }
+    finally { await ctx.close(); }
+  }
 });

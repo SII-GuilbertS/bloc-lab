@@ -135,5 +135,8 @@
   dialog textarea, dialog input[type=text] { display: block; width: 100%; box-sizing: border-box; font: inherit; padding: 7px 9px; border: 1px solid var(--gris-200); border-radius: 8px; margin-top: 3px; }
 
 
+  dialog label.case { display: flex; align-items: center; gap: 8px; font-size: 15px; margin-top: 14px; cursor: pointer; }
+  dialog label.case input { width: 18px; height: 18px; margin: 0; }
+
   body.panneau-replie main { grid-template-columns: 1fr; }
   body.panneau-replie aside { display: none; }
