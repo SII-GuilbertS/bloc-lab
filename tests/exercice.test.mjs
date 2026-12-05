@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
-import { PAGE } from './helpers.mjs';
+import { PAGE, accueil } from './helpers.mjs';
 
 const HTML = readFileSync(new URL('../dist/ia-arduino.html', import.meta.url));
 const blocs = (pin) => ({ blocks: { languageVersion: 0, blocks: [{ type: 'evt_start', x: 20, y: 20,
@@ -47,6 +47,7 @@ async function ouvrir(requete) {
   });
   await page.goto('http://127.0.0.1:' + port + '/atelier-blocs/' + requete);
   await page.waitForFunction(() => window.iaArduino);
+  await accueil(page);
   return { ctx, page, erreurs };
 }
 const types = (page) => page.evaluate(() => window.iaArduino.ws.getAllBlocks(false).map((b) => b.type));
@@ -222,6 +223,7 @@ test('nom du projet : nom par défaut, modification au clic, gardé après recha
     await page.reload(); await page.waitForFunction(() => window.iaArduino);
     assert.equal(await nom(page), 'Mon clignotant');
     await plus(page, '#btnNouveau');
+    await accueil(page);
     assert.equal(await nom(page), defaut);
     assert.equal((await types(page)).length, 0);
     assert.deepEqual(erreurs, []);
@@ -238,6 +240,7 @@ test('téléchargement : le fichier porte le nom du projet et se rouvre avec ce 
     assert.deepEqual([un.ex.format, un.ex.titre], ['bloc-lab-exercice', 'Éclairage n°2']);
     assert.match(un.ex.id, /^p-[a-z0-9]+$/);
     await plus(page, '#btnNouveau');
+    await accueil(page);
     await ouvrirFichier(page, un.fichier, un.ex);
     await page.waitForFunction(() => window.iaArduino.ws.getAllBlocks(false).length > 0);
     assert.equal(await nom(page), 'Éclairage n°2');
@@ -283,6 +286,7 @@ test("état du projet et consigne : brouillon, téléchargé, modifié ; gardés
     assert.equal(await page.inputValue('#consigne'), 'Autre consigne.');
     await attendre('Modifié depuis');
     await plus(page, '#btnNouveau');
+    await accueil(page);
     assert.equal(await page.inputValue('#consigne'), '');
     assert.equal(await etat(), 'Brouillon gardé dans ce navigateur');
     await ouvrirFichier(page, un.fichier, un.ex);

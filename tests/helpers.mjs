@@ -15,8 +15,16 @@ export async function ouvrirPage() {
   page.on('pageerror', (e) => erreurs.push(String(e)));
   await page.goto(PAGE);
   await page.waitForFunction(() => window.iaArduino);
+  await accueil(page);
   await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
   return { navigateur, page, erreurs };
+}
+
+// Fenêtre « Nouveau projet » (affichée à la première visite) : on la valide, avec l'IA image par défaut.
+export async function accueil(page, ia = true) {
+  if (!(await page.isVisible('#dlgNouveau'))) return;
+  await page.setChecked('#nvIa', ia);
+  await page.click('#btnCreer');
 }
 
 export const journal = (page) => page.innerText('#journal');

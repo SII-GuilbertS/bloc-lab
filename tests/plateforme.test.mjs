@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
+import { accueil } from './helpers.mjs';
 
 // Intégration à la plateforme des profs, avec une FAUSSE plateforme locale et un faux adaptateur SGINFO.
 // Rien n'est envoyé sur Internet ; la vraie plateforme, la caméra et la carte ne sont pas testées ici.
@@ -92,6 +93,7 @@ async function nouvellePage(ctx, url) {
   });
   await page.goto(url);
   await page.waitForFunction(() => window.iaArduino);
+  await accueil(page);
   return page;
 }
 async function ouvrir(url) {
@@ -333,6 +335,7 @@ test('?exercice=<id> depuis « Mes travaux », puis « Dupliquer » et « Nouvea
     await etat(autre, /✓ Enregistré/);
 
     await menu(autre, '#sgb-nouveau');
+    await accueil(autre);
     await etat(autre, /Pas encore enregistré/);
     assert.doesNotMatch(autre.url(), /exercice=/);
     assert.equal(await autre.evaluate(() => window.iaArduino.ws.getAllBlocks(false).length), 0);

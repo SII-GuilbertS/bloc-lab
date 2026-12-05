@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
-import { PAGE, attendre } from './helpers.mjs';
+import { PAGE, attendre, accueil } from './helpers.mjs';
 
 // Fausse caméra fournie par Chrome (aucune vraie webcam nécessaire).
 async function ouvrir() {
@@ -14,6 +14,8 @@ async function ouvrir() {
   const erreurs = [];
   page.on('pageerror', (e) => erreurs.push(String(e)));
   await page.goto(PAGE);
+  await page.waitForFunction(() => window.iaArduino);
+  await accueil(page);
   await page.waitForFunction(() => window.iaArduino);
   await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
   await page.evaluate(() => window.iaArduino.activerModele({ getClassLabels: () => ['classe A', 'classe B'], predict: async () => [{ className: 'classe A', probability: 1 }, { className: 'classe B', probability: 0 }] }, 'faux modèle'));
