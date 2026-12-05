@@ -189,3 +189,30 @@ test("api.php : le mode « Arduino seul » est gardé, tout autre mode est ignor
     assert.equal('mode' in JSON.parse(site.lire('exercices/autre.json')), false);
   } finally { site.arreter(); }
 });
+
+test('api.php : renommer garde la date des élèves ; une consigne corrigée aussi', opt, async () => {
+  const site = await demarrerSite();
+  try {
+    const c = client(site);
+    assert.equal((await c.appel('renommer', { id: 'demo', titre: 'X' })).statut, 401);
+    await c.connexion();
+    const blocs = (x, pin) => ({ blocks: { languageVersion: 0, blocks: [{ type: 'ard_led', x, y: 1, fields: { PIN: pin } }] }, vide: {} });
+    let r = await c.appel('enregistrer', { exercice: exerciceTest({ blocs: blocs(1, '13') }), modifieAttendu: null });
+    const depart = r.json.depart;
+    const lu = () => JSON.parse(site.lire('exercices/demo.json'));
+    r = await c.appel('renommer', { id: 'demo', titre: '  Nouveau nom ' });
+    assert.equal(r.statut, 200, r.texte);
+    assert.deepEqual([lu().titre, lu().modifie, lu().revision], ['Nouveau nom', depart, r.json.modifie]);
+    assert.notEqual(r.json.modifie, r.json.precedent);
+    assert.equal((await c.appel('liste')).json.exercices[0].modifie, r.json.modifie);
+    // Une page restée sur l'ancienne version est prévenue : elle ne remet pas l'ancien nom en silence.
+    assert.equal((await c.appel('enregistrer', { exercice: exerciceTest({ blocs: blocs(1, '13') }), modifieAttendu: r.json.precedent })).statut, 409);
+    r = await c.appel('enregistrer', { exercice: exerciceTest({ consigne: 'Corrigée.', blocs: blocs(50, '13') }), modifieAttendu: r.json.modifie });
+    assert.deepEqual([r.statut, r.json.depart, lu().consigne], [200, depart, 'Corrigée.']);
+    r = await c.appel('enregistrer', { exercice: exerciceTest({ blocs: blocs(50, '9') }), modifieAttendu: r.json.modifie });
+    assert.notEqual(r.json.depart, depart);
+    assert.equal((await c.appel('renommer', { id: 'demo', titre: '   ' })).statut, 400);
+    assert.equal((await c.appel('renommer', { id: '../config', titre: 'x' })).statut, 400);
+    assert.equal((await c.appel('renommer', { id: 'inconnu', titre: 'x' })).statut, 404);
+  } finally { site.arreter(); }
+});

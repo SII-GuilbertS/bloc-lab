@@ -56,8 +56,11 @@ const categories = (page) => page.$$eval('.blocklyToolboxCategory, .blocklyTreeR
 const visibles = async (page, ids) => Promise.all(ids.map((id) => page.isVisible(id)));
 const ZONES_IA = ['#carteModele', '#carteCamera', '#puceModele'];
 
+// Les actions de partage sont dans le menu « Partager ▾ ».
+const partager = async (page, bouton) => { await page.click('#btnPartager'); await page.click(bouton); };
+
 async function exporter(page) {
-  await page.click('#btnExporterExercice');
+  await partager(page, '#btnExporterExercice');
   const champModele = await page.isVisible('#exModele');
   await page.fill('#exTitre', 'Clignotant');
   const attente = page.waitForEvent('download');
