@@ -26,7 +26,14 @@ const hex = lire('./firmware/ia_arduino_recepteur.hex').replace(/`/g, '');
 const MARQUES_IA = ['/*__TF__*/', '/*__ZIP__*/', '/*__TM__*/'];
 const { version } = JSON.parse(lire('./plateforme.json'));
 
-function assembler(sansIa) {
+// « plateforme » : la barre commune et son branchement, seulement dans l'éditeur de la plateforme des profs.
+// La page élève et les pages hors ligne n'en contiennent rien.
+function scriptsPlateforme() {
+  const branchement = remplacer(lire('./src/plateforme.js'), '__VERSION__', version);
+  return [lire('./src/barre.js'), branchement].map(echapperScript).join('</script>\n<script>');
+}
+
+function assembler(sansIa, plateforme) {
   let p = lire('./src/index.html');
   if (sansIa) {
     p = remplacer(p, '<body>', '<body data-sans-ia>');
@@ -37,8 +44,7 @@ function assembler(sansIa) {
     p = remplacer(p, marque, sansIa && MARQUES_IA.includes(marque) ? '' : echapperScript(lire(fichier)));
   }
   p = remplacer(p, '/*__APP__*/', echapperScript(remplacer(lire('./src/app.js'), '__HEX__', hex)));
-  // La page légère n'est pas envoyée à la plateforme des profs : elle n'en contient pas les boutons.
-  return remplacer(p, '/*__PLATEFORME__*/', sansIa ? '' : echapperScript(remplacer(lire('./src/plateforme.js'), '__VERSION__', version)));
+  return remplacer(p, '/*__PLATEFORME__*/', plateforme ? scriptsPlateforme() : '');
 }
 
 const page = assembler(false);
@@ -51,11 +57,12 @@ console.log('dist/ia-arduino.html écrit (' + Math.round(page.length / 1024) + '
 writeFileSync(new URL('./dist/arduino.html', import.meta.url), legere);
 console.log('dist/arduino.html écrit (Arduino seul, sans IA : ' + Math.round(legere.length / 1024) + ' Ko)');
 
-// Éditeur pour la plateforme des profs : la même page, qui charge en plus l'adaptateur de la plateforme.
+// Éditeur pour la plateforme des profs : la même page, avec la barre commune et l'adaptateur de la plateforme.
 // dist/ia-arduino.html reste sans adaptateur : usage hors ligne, site personnel et page élève du lecteur.
-const iTete = page.indexOf('<head>') + '<head>'.length;
+const complete = assembler(false, true);
+const iTete = complete.indexOf('<head>') + '<head>'.length;
 if (iTete < '<head>'.length) throw new Error('<head> introuvable');
-const editeur = page.slice(0, iTete) + String.fromCharCode(10) + '<script src="/sginfo-adapter.js"></script>' + page.slice(iTete);
+const editeur = complete.slice(0, iTete) + String.fromCharCode(10) + '<script src="/sginfo-adapter.js"></script>' + complete.slice(iTete);
 writeFileSync(new URL('./dist/plateforme.html', import.meta.url), editeur);
 console.log('dist/plateforme.html écrit (éditeur pour la plateforme des profs, version ' + version + ')');
 

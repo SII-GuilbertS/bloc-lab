@@ -101,19 +101,16 @@ Depuis la version 1.3.0, l'outil n'écrit plus sur le site : pour enregistrer en
 
 ## Sur la plateforme des profs (https://app.ateliers-techno.fr)
 
-Sur la plateforme, chaque professeur a son compte. Les boutons du projet, en haut, sont alors les suivants (la consigne s'écrit dans « Pour les élèves (professeur) », à gauche ; le modèle donné aux élèves est celui chargé par son lien à l'étape 2).
+Sur la plateforme, chaque professeur a son compte. Une barre remplace l'en-tête : **← Mes travaux** · BlockLab · **nom du projet** (modifiable) · état · **Enregistrer** · **Partager** · **⋯**. Dessous restent Démarrer, Arrêter, le mode, les pastilles, le panneau et le plein écran. La consigne s'écrit dans « Pour les élèves (professeur) », à gauche ; le modèle donné aux élèves est celui chargé par son lien à l'étape 2.
 
 | Bouton | Ce qu'il fait |
 |---|---|
-| **Nom en haut à gauche** | renommer : sur un exercice déjà enregistré, seul le nom est enregistré, aussitôt. À côté : « ✓ Enregistré », « ● Modifications non enregistrées »… |
-| **Enregistrer** | enregistre aussitôt sur ton compte, sans fenêtre : nom, consigne, lien du modèle et blocs. Les élèves voient la nouvelle version. |
-| **Mes exercices** | ouvrir, dupliquer, supprimer (corbeille de 30 jours) |
-| **Partager ▾ → Publier (iframe)** | le lien pour les élèves et le code iframe (avec `allow="serial; camera; fullscreen"`) |
-| **Partager ▾ → Exporter en HTML** | une page autonome contenant l'exercice, à déposer où tu veux. C'est une copie : après une modification, refais l'export. |
-| **Nouveau** | repartir d'un exercice vide |
-| **⋯** | ouvrir un fichier, télécharger une copie |
+| **Nom du projet** | renommer : sur un exercice déjà enregistré, seul le nom est enregistré, aussitôt. L'état dit « ✓ Enregistré », « Modifications non enregistrées »… |
+| **Enregistrer** | enregistre aussitôt sur ton compte : nom, consigne, lien du modèle et blocs. Les élèves voient la nouvelle version. |
+| **Partager** | copier l'iframe (avec `allow="serial; camera; fullscreen"`) ou le lien élèves (projet enregistré) ; télécharger le HTML (possible sans enregistrer : ce qui est à l'écran), avec la date du dernier export. SCORM : pas encore disponible. |
+| **⋯** | Nouveau projet, Dupliquer (« Copie de … »), Ouvrir un fichier, Télécharger une copie (.json) |
 
-Cliquer sur un exercice dans « Mes travaux » l'ouvre dans l'éditeur. « ⋯ → Ouvrir un fichier… » accepte toujours un ancien fichier `.json` : enregistre-le ensuite sur ton espace.
+Les exercices se retrouvent et se suppriment dans « Mes travaux » (la liste « Mes exercices » n'existe plus) ; un clic y ouvre l'éditeur. Un fichier ouvert devient un nouvel exercice : il n'écrase jamais celui qui était ouvert. Quitter avec du travail non enregistré propose « Annuler », « Quitter sans enregistrer » ou « Enregistrer et quitter ». Si la barre ne peut pas s'afficher, la page se comporte comme le fichier autonome.
 
 **Modèle de l'IA :** la plateforme ne garde aucun fichier (600 Ko par exercice). Seul un modèle **par lien `https`** (ou aucun modèle) peut être enregistré. Un modèle chargé depuis des fichiers n'est pas enregistré, et un modèle rangé dans un dossier est refusé.
 
@@ -125,7 +122,7 @@ Cliquer sur un exercice dans « Mes travaux » l'ouvre dans l'éditeur. « ⋯ �
 npm run deploy:plateforme
 ```
 
-Avant chaque nouvelle version : monter `version` dans `plateforme.json` **et** `package.json`, et écrire `nouveautes`. La plateforme reçoit `dist/plateforme.html` (éditeur, qui charge `/sginfo-adapter.js`) et `dist/ia-arduino.html` (page élève et modèle de l'export HTML).
+Avant chaque nouvelle version : monter `version` dans `plateforme.json` **et** `package.json`, et écrire `nouveautes`. La plateforme reçoit `dist/plateforme.html` (éditeur avec la barre, qui charge `/sginfo-adapter.js`) et `dist/ia-arduino.html` (page élève et modèle de l'export HTML).
 
 **Vérifié** avec une fausse plateforme et un faux adaptateur. **Pas essayé** : la vraie plateforme, et la carte et la webcam dans l'iframe (Élea, ENT) avec le vrai matériel.
 
@@ -168,7 +165,8 @@ Les fins de ligne sont gérées par `.gitattributes` (le fichier `.hex` reste en
 src/index.html, style.css, app.js   la page (HTML, styles, logique : blocs, webcam, port série, téléversement)
 firmware/ia_arduino_recepteur/      programme Arduino (.ino) : récepteur de commandes série
 firmware/ia_arduino_recepteur.hex   version compilée (Uno), embarquée dans la page pour le bouton « Téléverser »
-src/plateforme.js                   boutons de la plateforme des profs (inactif sans sginfo-adapter.js)
+src/barre.js                        barre commune des outils de la plateforme (reprise d'Atelier Réseau)
+src/plateforme.js                   branchement de BlockLab sur cette barre (inactif sans sginfo-adapter.js)
 plateforme.json                     description de l'outil pour la plateforme (version, fichiers, exports)
 build.mjs                           assemble tout dans dist/ia-arduino.html, dist/arduino.html et dist/plateforme.html
 tests/                              tests automatisés (blocs, simulation, téléversement avec fausse carte, firmware)

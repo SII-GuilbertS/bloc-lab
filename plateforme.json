@@ -1,8 +1,8 @@
 {
   "id": "blocs",
   "nom": "BlockLab",
-  "version": "1.4.0",
-  "nouveautes": "« Enregistrer » enregistre aussitôt. La consigne des élèves s’écrit dans la colonne de gauche.",
+  "version": "1.5.0",
+  "nouveautes": "Nouvelle barre en haut de l’outil : nom du projet, Enregistrer, Partager (iframe, HTML) et Dupliquer. « Mes exercices » laisse la place à « Mes travaux ».",
   "entree": "dist/plateforme.html",
   "lecteur": "dist/ia-arduino.html",
   "fichiers": ["dist/plateforme.html", "dist/ia-arduino.html"],

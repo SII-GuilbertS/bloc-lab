@@ -32,7 +32,8 @@ const FAUX_ADAPTATEUR = `(function () {
     estConnecte: () => Promise.resolve(localStorage.getItem('__panne') !== 'connexion'),
     utilisateur: () => Promise.resolve({ email: 'prof@exemple.fr', nom: 'Prof' }),
     urlConnexion: () => location.origin + '/connexion.php',
-    liste: (outil) => appel(() => Object.values(lire().projets).filter((p) => p.outil === outil).map((p) => ({ id: p.id, outil: p.outil, titre: p.titre, modifie: p.modifie }))),
+    liste: (outil) => appel(() => { const bd = lire(); return Object.values(bd.projets).filter((p) => p.outil === outil).map((p) => ({ id: p.id, outil: p.outil, titre: p.titre, modifie: p.modifie,
+      exports: { html: bd.exports.some((e) => e.id === p.id) ? { le: '2026-12-05 09:30:00', en_retard: false } : null, scorm: null } })); }),
     ouvrir: (id) => appel(() => { const p = lire().projets[id]; if (!p) throw new Error('Exercice introuvable.'); return p; }),
     enregistrer: (projet, options) => appel(() => {
       const bd = lire(); const n = ++bd.n;
@@ -56,6 +57,7 @@ function serveur(avecAdaptateur) {
     const u = new URL(req.url, 'http://x');
     demandes.push(u.pathname);
     const envoyer = (corps, type) => { rep.writeHead(200, { 'Content-Type': type }); rep.end(corps); };
+    if (u.pathname === '/mes-travaux.php') return envoyer('<!DOCTYPE html><title>Mes travaux</title><p>Mes travaux</p>', 'text/html; charset=utf-8');
     const m = /^\/blocs\/exercices\/([^/]+)\.json$/.exec(u.pathname);
     if (u.pathname === '/outils/blocs/plateforme.html') return envoyer(EDITEUR, 'text/html; charset=utf-8');
     if (u.pathname === '/outils/blocs/ia-arduino.html' || u.pathname === '/blocs/') return envoyer(ELEVE, 'text/html; charset=utf-8');
@@ -93,7 +95,7 @@ async function nouvellePage(ctx, url) {
   return page;
 }
 async function ouvrir(url) {
-  const ctx = await navigateur.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true });
+  const ctx = await navigateur.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
   return { ctx, page: await nouvellePage(ctx, url) };
 }
 const editeur = (requete = '') => ouvrir(adresse + '/outils/blocs/plateforme.html' + requete);
@@ -121,14 +123,20 @@ async function enregistrer(page, { titre, consigne, modele } = {}) {
   if (titre !== undefined) await renommer(page, titre);
   if (consigne !== undefined) await page.fill('#consigne', consigne);
   if (modele !== undefined) await chargerLien(page, modele);
-  await page.click('#pfEnregistrer');
+  await page.click('#sgb-enregistrer');
 }
-const partager = async (page, bouton) => { await page.click('#pfPartager'); await page.click(bouton); };
-const etat = (page, motif) => page.waitForFunction((m) => new RegExp(m).test(document.getElementById('etatNom').textContent), motif.source, { timeout: 5000 });
+const etat = (page, motif) => page.waitForFunction((m) => new RegExp(m).test(document.getElementById('sgb-etat').textContent), motif.source, { timeout: 5000 });
 async function renommer(page, titre) {
-  await page.fill('#nomProjet', titre);
-  await page.press('#nomProjet', 'Enter');
+  await page.fill('#sgb-nom', titre);
+  await page.press('#sgb-nom', 'Enter');
 }
+async function menu(page, entree) {
+  await page.click('#sgb-plus');
+  await page.click(entree);
+}
+const etat0 = (page, motif) => page.waitForFunction((m) => new RegExp(m).test(document.getElementById('etatNom').textContent), motif.source, { timeout: 5000 });
+const choisir = (page, choix) => page.click('dialog.sgb-dlg[open] [data-choix="' + choix + '"]');
+const ouvrirFichier = (page, ex, nom = 'ex.json') => page.setInputFiles('#fichierProgramme', { name: nom, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(ex)) });
 async function exerciceEnregistre(titre = 'Clignotant') {
   const { ctx, page } = await editeur();
   await poser(page, pile(1));
@@ -156,6 +164,7 @@ test('contrat : plateforme.json, même version dans package.json, page élève d
   assert.ok(EDITEUR.toString().includes(balise));
   assert.ok(!ELEVE.toString().includes(balise), "la page élève et la page hors ligne ne demandent pas l'adaptateur");
   assert.ok(EDITEUR.toString().includes("const VERSION_OUTIL = '" + MANIFESTE.version + "'"));
+  for (const f of ['dist/ia-arduino.html', 'dist/arduino.html', 'site/index.html']) assert.ok(!lire(f).toString().includes('SGBarre'), f + ' ne contient pas la barre');
 });
 
 test("sans adaptateur (fichier, autre site, page élève) : BlockLab se comporte comme avant", async () => {
@@ -171,7 +180,7 @@ test("sans adaptateur (fichier, autre site, page élève) : BlockLab se comporte
     try {
       const vu = await page.evaluate(() => ({
         sgi: typeof window.SGINFO, classe: document.body.classList.contains('plateforme'),
-        ajouts: document.querySelectorAll('[id^=pf]').length,
+        ajouts: document.querySelectorAll('[id^=pf], [id^=sgb], .sgb').length,
         boutons: [...document.querySelectorAll('header button, .barre-outils button')].filter((b) => b.offsetParent).map((b) => b.textContent.trim()),
         cle: window.iaArduino.state.cleSauvegarde
       }));
@@ -188,14 +197,42 @@ test("sans adaptateur (fichier, autre site, page élève) : BlockLab se comporte
   }
 });
 
-test('éditeur : les boutons de la plateforme remplacent ceux du mode autonome', async () => {
-  demandes.length = 0;
+test('éditeur : la barre commune remplace l’en-tête, sans doublon', async () => {
   const { ctx, page } = await editeur();
   try {
-    for (const b of ['#pfNouveau', '#pfListeBouton', '#pfEnregistrer', '#pfPartager', '#pfPlus']) assert.equal(await page.isVisible(b), true, b);
-    for (const b of ['#btnPlus', '#btnNouveau', '#btnEnregistrer']) assert.equal(await page.isVisible(b), false, b);
-    await page.click('#pfPlus');
-    for (const b of ['#btnOuvrir', '#btnEnregistrer']) assert.equal(await page.isVisible(b), true, b);
+    await etat(page, /Pas encore enregistré/);
+    assert.equal(await page.locator('header.sgb').count(), 1);
+    assert.equal(await page.isVisible('body > header:not(.sgb)'), false);
+    assert.deepEqual(await page.locator('header.sgb > *:visible').allInnerTexts().then((t) => t.map((x) => x.trim()).filter(Boolean)),
+      ['← Mes travaux', 'BlockLab', 'Pas encore enregistré', 'Enregistrer', 'Partager', '⋯']);
+    assert.deepEqual(await page.locator('.barre-outils button:visible').allInnerTexts(), ['▶ Démarrer', '■ Arrêter', '◀', '⛶']);
+    await page.click('#sgb-plus');
+    assert.deepEqual((await page.locator('#sgb-menu').innerText()).split('\n').map((x) => x.trim()).filter(Boolean),
+      ['Nouveau projet', 'Dupliquer', 'Ouvrir un fichier…', 'Télécharger une copie (.json)']);
+    await page.keyboard.press('Escape');
+    // Les règles générales des boutons de la page n'effacent pas le texte clair de la barre au survol.
+    await page.hover('#sgb-partager');
+    assert.equal(await page.locator('#sgb-partager').evaluate((b) => getComputedStyle(b).backgroundColor), 'rgb(42, 70, 111)');
+    await page.click('#sgb-partager');
+    assert.equal(await page.isDisabled('#sgb-p-scorm'), true);
+    assert.match(await page.innerText('dialog.sgb-dlg'), /Pas encore disponible/);
+    assert.equal(await page.isVisible('#sgb-p-avant'), true);
+    assert.equal(await page.isVisible('#sgb-p-iframe'), false);
+    assert.deepEqual(page.erreurs, []);
+  } finally { await ctx.close(); }
+});
+
+test('barre indisponible : l’outil reste celui du mode autonome, avec un message', async () => {
+  const ctx = await navigateur.newContext({ acceptDownloads: true });
+  try {
+    await ctx.addInitScript(() => { window.SGINFO = {}; });
+    const page = await nouvellePage(ctx, adresseSans + '/outils/blocs/plateforme.html');
+    assert.equal(await page.locator('.sgb').count(), 0);
+    assert.equal(await page.isVisible('#btnEnregistrer'), true);
+    assert.match(await page.innerText('#journal').catch(() => page.textContent('#journal')), /barre de la plateforme/);
+    await etat0(page, /Brouillon gardé/);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#btnEnregistrer')]);
+    assert.match(dl.suggestedFilename(), /\.json$/);
     assert.deepEqual(page.erreurs, []);
   } finally { await ctx.close(); }
 });
@@ -253,19 +290,23 @@ test('modèle : lien https ou rien ; fichiers et dossier signalés', async () =>
   } finally { await ctx.close(); }
 });
 
-test('« Ouvrir… » un fichier crée un nouvel exercice sans écraser celui qui était ouvert', async () => {
+test('« Ouvrir un fichier » crée un nouvel exercice sans écraser celui qui était ouvert', async () => {
   const { ctx, page } = await exerciceEnregistre('Premier');
   try {
     const ex = { format: 'bloc-lab-exercice', version: 1, id: 'ancien', titre: 'Venu d’un fichier', consigne: 'c', modele: null, classes: [], blocs: pile(1, '5'), modifie: 'x' };
-    await page.setInputFiles('#fichierProgramme', { name: 'ancien.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(ex)) });
+    await ouvrirFichier(page, ex);
     await message(page, /depuis un fichier/);
+    await etat(page, /Pas encore enregistré/);
+    assert.doesNotMatch(page.url(), /exercice=/);
     await enregistrer(page);
     await message(page, /Enregistré sur ton espace : « Venu/);
-    assert.deepEqual((await projets(page)).map((p) => p.titre).sort(), ['Premier', 'Venu d’un fichier']);
+    const liste = await projets(page);
+    assert.deepEqual(liste.map((p) => p.titre).sort(), ['Premier', 'Venu d’un fichier']);
+    assert.deepEqual(page.erreurs, []);
   } finally { await ctx.close(); }
 });
 
-test('Mes exercices : ouvrir, dupliquer, supprimer ; ?exercice=<id> depuis « Mes travaux »', async () => {
+test('?exercice=<id> depuis « Mes travaux », puis « Dupliquer » et « Nouveau »', async () => {
   const { ctx, page, id } = await exerciceEnregistre('Mon exercice');
   try {
     // Un brouillon sans rapport ne doit pas être écrasé par l'ouverture d'un exercice.
@@ -273,58 +314,104 @@ test('Mes exercices : ouvrir, dupliquer, supprimer ; ?exercice=<id> depuis « Me
     const autre = await nouvellePage(ctx, adresse + '/outils/blocs/plateforme.html?exercice=' + id);
     await message(autre, /Ouvert depuis ton espace/);
     assert.equal(await broche(autre), '13');
-    assert.equal(await autre.inputValue('#nomProjet'), 'Mon exercice');
-    assert.equal(await autre.inputValue('#consigne'), '');
+    assert.equal(await autre.inputValue('#sgb-nom'), 'Mon exercice');
     await etat(autre, /✓ Enregistré/);
     assert.equal(await autre.evaluate(() => document.body.classList.contains('mode-exercice')), false, "c'est l'éditeur, pas la page élève");
-    await autre.waitForTimeout(600);
+    await autre.waitForTimeout(1500);
+    await etat(autre, /✓ Enregistré/);
     assert.equal(await autre.evaluate(() => localStorage.getItem('ia-arduino-programme')), 'brouillon');
 
-    await autre.click('#pfListeBouton');
-    await autre.waitForSelector('#pfListe li');
-    await autre.click('#pfListe li button:has-text("Dupliquer")');
-    await autre.waitForFunction(() => document.querySelectorAll('#pfListe li').length === 2);
+    await changerBroche(autre, '9');
+    await etat(autre, /Modifications non enregistrées/);
+    await menu(autre, '#sgb-dupliquer');
+    await message(autre, /Copie créée : « Copie de Mon exercice »/);
     const liste = await projets(autre);
-    const copie = liste.find((p) => p.id !== id);
-    assert.equal(copie.titre, 'Copie de Mon exercice');
-    assert.equal(copie.donnees.titre, 'Copie de Mon exercice');
-    assert.notEqual(copie.donnees.modifie, liste.find((p) => p.id === id).donnees.modifie);
-
-    await autre.click('#pfListe li[data-id="' + copie.id + '"] button:has-text("Ouvrir")');
-    await message(autre, /Copie de Mon exercice/);
+    const copie = liste.find((p) => p.id !== id), original = liste.find((p) => p.id === id);
+    assert.deepEqual([copie.titre, copie.donnees.titre, copie.donnees.blocs.blocks.blocks[0].next.block.fields.PIN], ['Copie de Mon exercice', 'Copie de Mon exercice', '9']);
+    assert.equal(original.donnees.blocs.blocks.blocks[0].next.block.fields.PIN, '13', "l'original garde sa version");
     assert.match(autre.url(), new RegExp('exercice=' + copie.id));
+    await etat(autre, /✓ Enregistré/);
 
-    await autre.click('#pfListeBouton');
-    await autre.click('#pfListe li[data-id="' + copie.id + '"] button:has-text("Supprimer")');
-    await autre.waitForFunction(() => document.querySelectorAll('#pfListe li').length === 1);
-    assert.ok(autre.questions.some((q) => /iframe/.test(q) && /30 jours/.test(q)));
-    assert.match(await autre.innerText('#etatNom'), /Pas encore enregistré/);
+    await menu(autre, '#sgb-nouveau');
+    await etat(autre, /Pas encore enregistré/);
     assert.doesNotMatch(autre.url(), /exercice=/);
+    assert.equal(await autre.evaluate(() => window.iaArduino.ws.getAllBlocks(false).length), 0);
+    // Après « Nouveau » (sans rechargement), fermer avec du travail non enregistré alerte toujours.
+    await poser(autre, pile(1));
+    const alerte = await autre.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+    assert.equal(alerte, true);
+    assert.equal((await projets(autre)).length, 2);
     assert.deepEqual(autre.erreurs, []);
   } finally { await ctx.close(); }
 });
 
-test('publier : lien et iframe avec carte et webcam autorisées ; confirmation si le programme a changé', async () => {
+test('quitter : « ← Mes travaux » propose les trois choix ; rien à perdre = aucune question', async () => {
+  const { ctx, page } = await exerciceEnregistre();
+  try {
+    await changerBroche(page, '9');
+    await page.click('#sgb-retour');
+    await choisir(page, 'annuler');
+    assert.equal(await broche(page), '9');
+    await page.click('#sgb-retour');
+    await choisir(page, 'enregistrer');
+    await page.waitForURL(/mes-travaux\.php/);
+    assert.equal((await projets(page))[0].donnees.blocs.blocks.blocks[0].next.block.fields.PIN, '9');
+    const vide = await nouvellePage(ctx, adresse + '/outils/blocs/plateforme.html?exercice=' + (await projets(page))[0].id);
+    await message(vide, /Ouvert depuis ton espace/);
+    await vide.click('#sgb-retour');
+    await vide.waitForURL(/mes-travaux\.php/);
+  } finally { await ctx.close(); }
+});
+
+test('clavier : dans la barre, les touches n’atteignent pas les blocs', async () => {
+  const { ctx, page } = await editeur();
+  try {
+    await poser(page, pile(1));
+    await page.evaluate(() => window.iaArduino.ws.getTopBlocks(false)[0].select());
+    await page.focus('#sgb-partager');
+    await page.keyboard.press('Delete');
+    await page.keyboard.press('Control+z');
+    assert.equal(await page.evaluate(() => window.iaArduino.ws.getAllBlocks(false).length), 2);
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('dialog.sgb-dlg[open]');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('dialog.sgb-dlg', { state: 'detached' });
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'sgb-partager');
+    assert.deepEqual(page.erreurs, []);
+  } finally { await ctx.close(); }
+});
+
+test('« Ouvrir un fichier » et « Télécharger une copie » passent par le menu ⋯', async () => {
+  const { ctx, page } = await exerciceEnregistre('Copie locale');
+  try {
+    const [dl] = await Promise.all([page.waitForEvent('download'), menu(page, '#sgb-telecharger')]);
+    assert.equal(dl.suggestedFilename(), 'copie-locale.json');
+    const fichier = JSON.parse(readFileSync(await dl.path(), 'utf8'));
+    assert.equal(fichier.modifie, (await projets(page))[0].donnees.modifie, 'même date que l’exercice enregistré');
+    const [choix] = await Promise.all([page.waitForEvent('filechooser'), menu(page, '#sgb-ouvrir')]);
+    await choix.setFiles({ name: 'copie.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(fichier)) });
+    await message(page, /depuis un fichier/);
+    await etat(page, /Pas encore enregistré/);
+    assert.deepEqual(page.erreurs, []);
+  } finally { await ctx.close(); }
+});
+
+test('Partager : lien et iframe avec carte et webcam autorisées ; la version enregistrée n’est pas touchée', async () => {
   const { ctx, page, id } = await exerciceEnregistre('Titre "avec" <chevrons>');
   try {
-    await partager(page, '#pfPublier');
-    await page.waitForSelector('#pfDlgPublier[open]');
-    assert.equal(await page.inputValue('#pfLien'), adresse + '/blocs/?exercice=' + id);
-    const iframe = await page.inputValue('#pfIframe');
+    await changerBroche(page, '9');
+    await page.click('#sgb-partager');
+    assert.match(await page.innerText('dialog.sgb-dlg'), /modifications ne sont pas enregistrées/);
+    await page.waitForSelector('#sgb-p-lien:not([disabled])');
+    await page.click('#sgb-p-lien');
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), adresse + '/blocs/?exercice=' + id);
+    await page.click('#sgb-p-iframe');
+    const iframe = await page.evaluate(() => navigator.clipboard.readText());
     assert.match(iframe, /allow="serial; camera; fullscreen"/);
     assert.match(iframe, /title="Titre &quot;avec&quot; &lt;chevrons&gt;"/);
-    assert.equal(page.questions.length, 0);
-    await page.click('#pfDlgPublier button:has-text("Fermer")');
-    await changerBroche(page, '9');
-    page.reponse = 'dismiss';
-    await partager(page, '#pfPublier');
-    await page.waitForTimeout(300);
-    assert.equal(await page.isVisible('#pfDlgPublier'), false);
+    assert.equal(await page.isVisible('dialog.sgb-dlg'), true, 'la fenêtre reste ouverte');
     assert.equal((await projets(page))[0].donnees.blocs.blocks.blocks[0].next.block.fields.PIN, '13');
-    page.reponse = 'accept';
-    await partager(page, '#pfPublier');
-    await page.waitForSelector('#pfDlgPublier[open]');
-    assert.equal((await projets(page))[0].donnees.blocs.blocks.blocks[0].next.block.fields.PIN, '9');
+    assert.deepEqual(page.erreurs, []);
   } finally { await ctx.close(); }
 });
 
@@ -334,30 +421,38 @@ test('erreurs : déconnexion, plateforme injoignable, conflit ; le programme res
     await changerBroche(page, '9');
     await page.evaluate(() => localStorage.setItem('__panne', 'connexion'));
     await enregistrer(page);
+    await etat(page, /Déconnecté/);
     await message(page, /plus connecté/);
-    assert.equal(await page.getAttribute('#pfMessage a', 'href'), adresse + '/connexion.php');
-    assert.equal(await page.getAttribute('#pfMessage a', 'target'), '_blank');
+    assert.equal(await page.getAttribute('#sgb-connexion', 'href'), adresse + '/connexion.php');
+    assert.equal(await page.getAttribute('#sgb-connexion', 'target'), '_blank');
     await page.evaluate(() => localStorage.setItem('__panne', 'reseau'));
     await enregistrer(page);
     await message(page, /injoignable/);
-    await page.click('#pfListeBouton');
-    await page.waitForTimeout(200);
-    assert.equal(await page.isVisible('#pfDlgListe'), false);
     assert.equal(await broche(page), '9');
     await page.evaluate(() => localStorage.removeItem('__panne'));
 
     // Un autre onglet a enregistré entre-temps
-    const bouger = () => page.evaluate(() => { const bd = JSON.parse(localStorage.getItem('__BD')); Object.values(bd.projets)[0].modifie = '2027-01-01T00:00:00.000Z'; localStorage.setItem('__BD', JSON.stringify(bd)); });
-    await bouger();
-    page.reponse = 'dismiss';
+    await page.evaluate(() => { const bd = JSON.parse(localStorage.getItem('__BD')); Object.values(bd.projets)[0].modifie = '2027-01-01T00:00:00.000Z'; localStorage.setItem('__BD', JSON.stringify(bd)); });
     await enregistrer(page);
-    await message(page, /Enregistrement annulé/);
+    await choisir(page, 'annuler');
+    await message(page, /Rien n'a été enregistré/);
     assert.equal((await projets(page))[0].modifie, '2027-01-01T00:00:00.000Z');
-    page.reponse = 'accept';
     await enregistrer(page);
+    await choisir(page, 'ecraser');
     await message(page, /Enregistré sur ton espace/);
     assert.equal((await projets(page))[0].donnees.blocs.blocks.blocks[0].next.block.fields.PIN, '9');
-    assert.ok(page.questions.some((q) => /modifié ailleurs/.test(q)));
+    assert.deepEqual(page.erreurs, []);
+  } finally { await ctx.close(); }
+});
+
+test('trop gros (600 Ko) : refusé avant l’envoi, avec un message', async () => {
+  const { ctx, page } = await editeur();
+  try {
+    await poser(page, pile(1));
+    await page.evaluate(() => { window.iaArduino.state.consigne = 'x'.repeat(700000); });
+    await enregistrer(page);
+    await message(page, /trop gros/);
+    assert.equal((await projets(page)).length, 0);
     assert.deepEqual(page.erreurs, []);
   } finally { await ctx.close(); }
 });
@@ -371,13 +466,15 @@ test('longs programmes : gardés en entier ; si la plateforme les refuse, le mes
     const autre = await nouvellePage(ctx, page.url());
     await message(autre, /Ouvert depuis ton espace/);
     assert.equal(await autre.evaluate(() => window.iaArduino.ws.getAllBlocks(false).length), 61);
+    await autre.waitForTimeout(1000);   // la référence de l'exercice ouvert est reprise 0,9 s après (changement sans geste du prof)
+    await changerBroche(autre, '9');
     await autre.evaluate(() => localStorage.setItem('__panne', 'profond'));
     await enregistrer(autre);
     await message(autre, /piles de blocs sont trop longues/);
   } finally { await ctx.close(); }
 });
 
-test('export HTML : page autonome avec l’exercice, qui s’ouvre en fichier ; la plateforme est prévenue', async () => {
+test('export HTML : ce qui est à l’écran, sans enregistrer ; page autonome qui s’ouvre en fichier', async () => {
   const { ctx, page } = await editeur();
   try {
     await poser(page, pile(1, '8'));
@@ -385,29 +482,43 @@ test('export HTML : page autonome avec l’exercice, qui s’ouvre en fichier ; 
     await renommer(page, 'Ma copie été');
     await page.fill('#consigne', consigne);
     await chargerLien(page, 'https://tm.exemple/models/abc/');
-    const [dl] = await Promise.all([page.waitForEvent('download'), partager(page, '#pfExporter')]);   // pas encore enregistré : fait d'office
+    await page.click('#sgb-partager');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#sgb-p-html')]);
     assert.equal(dl.suggestedFilename(), 'ma-copie-ete.html');
     await message(page, /Copie HTML téléchargée/);
-    const [p] = await projets(page);
-    assert.deepEqual((await base(page)).exports, [{ id: p.id, type: 'html', modifie: p.modifie, outilVersion: MANIFESTE.version }]);
+    assert.equal((await projets(page)).length, 0, 'rien n’est enregistré');
+    assert.equal((await base(page)).exports.length, 0, 'jamais enregistré : rien à noter');
 
     const fichier = join(dossier, 'copie.html');
     writeFileSync(fichier, readFileSync(await dl.path()));
-    assert.ok(!readFileSync(fichier, 'utf8').includes('<script src="/sginfo-adapter.js">'));
+    const contenu = readFileSync(fichier, 'utf8');
+    assert.ok(!contenu.includes('<script src="/sginfo-adapter.js">'));
+    const date = JSON.parse(/id="exerciceIntegre" data-id="[^"]+">(.*?)<\/script>/.exec(contenu)[1]).modifie;
     const { ctx: eleveCtx, page: eleve } = await ouvrir(pathToFileURL(fichier).href);
     try {
       await eleve.waitForFunction(() => window.iaArduino.state.model);
       assert.equal(await eleve.innerText('#exTitreAff'), 'Ma copie été');
       assert.equal(await eleve.innerText('#exConsigneAff'), consigne);
       assert.equal(await broche(eleve), '8');
+      assert.equal(await eleve.locator('.sgb').count(), 0);
       assert.equal(await eleve.isVisible('#btnRecommencer'), true);
-      assert.equal(await eleve.isVisible('#btnPlus'), false);
       await changerBroche(eleve, '4');
       await eleve.waitForTimeout(700);
       await eleve.reload(); await eleve.waitForFunction(() => window.iaArduino.state.model);
       assert.equal(await broche(eleve), '4', 'la progression de l’élève est gardée');
       assert.deepEqual(eleve.erreurs, []);
     } finally { await eleveCtx.close(); }
+
+    // Enregistré ensuite sans changer le programme : même date que la copie ; l'export suivant est noté.
+    await page.click('#sgb-p-fermer');
+    await enregistrer(page);
+    await etat(page, /✓ Enregistré/);
+    const [p] = await projets(page);
+    assert.equal(p.donnees.modifie, date);
+    await page.click('#sgb-partager');
+    await Promise.all([page.waitForEvent('download'), page.click('#sgb-p-html')]);
+    await page.waitForFunction(() => /Dernier export le/.test(document.querySelector('dialog.sgb-dlg').textContent));
+    assert.deepEqual((await base(page)).exports, [{ id: p.id, type: 'html', modifie: p.modifie, outilVersion: MANIFESTE.version }]);
     assert.deepEqual(page.erreurs, []);
   } finally { await ctx.close(); }
 });
@@ -464,7 +575,7 @@ test("renommer : seul le nom est enregistré, même exercice, et l'élève garde
       await eleve.waitForTimeout(700);
       await changerBroche(page, '9');   // travail en cours chez le prof, non enregistré
       await renommer(page, 'Nouveau nom');
-      await message(page, /Nom enregistré : « Nouveau nom »/);
+      await message(page, /Nom enregistré\. Le lien élèves ne change pas/);
       const liste = await projets(page);
       assert.equal(liste.length, 1);
       assert.deepEqual([liste[0].id, liste[0].titre, liste[0].donnees.titre, liste[0].donnees.modifie], [id, 'Nouveau nom', 'Nouveau nom', avant.donnees.modifie]);
@@ -483,7 +594,7 @@ test("renommer : seul le nom est enregistré, même exercice, et l'élève garde
   } finally { await ctx.close(); }
 });
 
-test('renommer : échec signalé puis nouvel essai ; jamais enregistré = rien n’est envoyé', async () => {
+test('renommer : échec signalé puis enregistré avec le reste ; jamais enregistré = rien n’est envoyé', async () => {
   const { ctx, page } = await editeur();
   try {
     await renommer(page, 'Brouillon');
@@ -494,26 +605,25 @@ test('renommer : échec signalé puis nouvel essai ; jamais enregistré = rien n
     await page.evaluate(() => localStorage.setItem('__panne', 'reseau'));
     await renommer(page, 'Hors ligne');
     await message(page, /injoignable/);
-    await etat(page, /Nom non enregistré/);
+    await etat(page, /Modifications non enregistrées/);
     await page.evaluate(() => localStorage.removeItem('__panne'));
-    await page.focus('#nomProjet');
-    await page.press('#nomProjet', 'Enter');
+    await enregistrer(page);
     await etat(page, /✓ Enregistré/);
     assert.deepEqual((await projets(page)).map((p) => p.titre), ['Hors ligne']);
     assert.deepEqual(page.erreurs, []);
   } finally { await ctx.close(); }
 });
 
-test('renommer un exercice modifié ailleurs : l’enregistrement complet suivant prévient toujours', async () => {
+test('renommer un exercice modifié ailleurs : « Enregistrer » demande quoi garder', async () => {
   const { ctx, page } = await exerciceEnregistre('Partagé');
   try {
     await page.evaluate(() => { const bd = JSON.parse(localStorage.getItem('__BD')); Object.values(bd.projets)[0].modifie = '2027-01-01T00:00:00.000Z'; localStorage.setItem('__BD', JSON.stringify(bd)); });
     await renommer(page, 'Renommé');
     await message(page, /Nom enregistré/);
-    page.reponse = 'dismiss';
+    await etat(page, /Modifications non enregistrées/);
     await enregistrer(page);
-    await message(page, /Enregistrement annulé/);
-    assert.ok(page.questions.some((q) => /modifié ailleurs/.test(q)));
+    await choisir(page, 'annuler');
+    await message(page, /Rien n'a été enregistré/);
   } finally { await ctx.close(); }
 });
 
