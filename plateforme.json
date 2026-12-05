@@ -1,7 +1,7 @@
 {
   "id": "blocs",
   "nom": "BlockLab",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "nouveautes": "Renommer en cliquant sur le nom, en haut à gauche, sans effacer l'avancement des élèves. Barre d'outils simplifiée.",
   "entree": "dist/plateforme.html",
   "lecteur": "dist/ia-arduino.html",
