@@ -7,19 +7,17 @@
 
 ## Plateforme des profs (app.ateliers-techno.fr)
 - [x] Boutons « Enregistrer sur mon espace », « Mes exercices », « Publier (iframe) », « Exporter en HTML » ; `plateforme.json` (1.0.0) ; tests avec une fausse plateforme.
-- [ ] **Côté plateforme** : relever la limite d'imbrication (`Stockage::PROFONDEUR_MAX` = 80 : refus vers 38 blocs empilés).
+- [x] **Côté plateforme** : limite d'imbrication relevée (500 niveaux).
 - [ ] Essayer en ligne : enregistrer, publier, lien élève, export HTML, « Mes travaux ».
 - [ ] Essayer avec le vrai matériel : carte et webcam sur le lien élève, dans une iframe Élea, et depuis la copie HTML.
 - [ ] Export SCORM : à décider après ces essais.
-- [ ] `serveur/api.php` : relever aussi la limite de 80 niveaux (longs programmes refusés).
+- [ ] Barre commune `sginfo-barre.js` : l'intégrer quand la plateforme la fournira (elle remplacera l'en-tête et les boutons `pf*`).
 
-## Exercices enregistrés sur OVH (en cours)
-- [x] Étape 1 : format d'exercice, mode élève `?exercice=`, export `.json` (fichier envoyé à la main).
-- [x] Étape 2 : `api.php` (PHP 8) + connexion enseignant + « Mes exercices » (liste, ouvrir, enregistrer, dupliquer, supprimer) + balise iframe copiable. **À tester sur OVH** (dossier de test) : https, droits d'écriture, `.htaccess`.
-- [ ] Étape 3 : fichiers du modèle envoyés avec l'exercice (hors ligne). Le mode élève sait déjà lire `modele: { dossier: true }`.
-- [ ] Étape 4 : envoi FTP (`index.html`, `api.php`, `.htaccess`, jamais `config.php` ni `exercices/`) et script de création du mot de passe.
-- [ ] Étape 5 (plus tard) : plusieurs enseignants.
-- [x] Pas de brouillons (décision de Sylvain).
+## Mode autonome (hors plateforme)
+- [x] 1.3.0 : « Télécharger le projet », « Ouvrir… », export HTML pour les élèves, consigne dans la colonne de gauche ; `api.php` retiré.
+- [ ] Si `api.php` avait été envoyé sur OVH : supprimer `api.php`, `.htaccess` et `config.php` par FTP (garder `exercices/`).
+- [ ] Essayer la copie HTML déposée sur Éléa / l'ENT, avec le vrai modèle et la vraie carte.
+- [ ] Fichiers du modèle inclus dans la copie HTML (usage hors ligne).
 
 ## Déploiement par FTP (`npm run deploy`)
 Idée : envoyer `site/index.html` sur OVH (`www/atelier-blocs/`) en une commande, après les tests.

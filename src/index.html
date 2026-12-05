@@ -9,22 +9,42 @@
 <body>
 
 <header>
-  <div class="identite">
-    <div class="ligne-nom">
-      <h1><input type="text" id="nomProjet" maxlength="120" spellcheck="false" autocomplete="off" aria-label="Nom du projet" title="Clique pour renommer"></h1>
-      <span id="crayonNom" aria-hidden="true">✎</span>
-      <span id="etatNom" role="status"></span>
-    </div>
-    <small>BlockLab · <span id="titreOutil">IA + Arduino</span></small>
+  <span class="pastille-outil">BlockLab</span>
+  <div class="ligne-nom">
+    <h1><input type="text" id="nomProjet" maxlength="120" spellcheck="false" autocomplete="off" aria-label="Nom du projet" title="Clique pour renommer"></h1>
+    <span id="crayonNom" aria-hidden="true">✎</span>
+    <span id="etatNom" role="status"></span>
   </div>
+  <span class="espace-flex"></span>
+  <div id="actionsProjet">
+    <button type="button" class="principal" id="btnEnregistrer" title="Enregistrer le projet sur l'ordinateur (fichier .json)">⬇ Télécharger le projet</button>
+    <label class="fichier"><button type="button" id="btnOuvrir">Ouvrir…</button></label>
+    <input type="file" id="fichierProgramme" accept=".json" style="display:none">
+    <div class="menu" id="menuPlus">
+      <button type="button" class="menu-ouvrir" id="btnPlus" aria-haspopup="true" aria-expanded="false" aria-label="Autres actions" title="Autres actions">⋯</button>
+      <div class="menu-liste" hidden>
+        <button type="button" id="btnNouveau">Nouveau projet</button>
+        <button type="button" id="btnExporter">Exporter pour les élèves…</button>
+      </div>
+    </div>
+  </div>
+</header>
+<div id="alerte"></div>
+<div class="barre-outils">
+  <button type="button" class="vert" id="btnDemarrer" disabled>▶ Démarrer</button>
+  <button type="button" class="rouge" id="btnArreter" disabled>■ Arrêter</button>
   <label id="zoneMode">Mode : <select id="choixMode"><option value="ia">IA + Arduino</option><option value="arduino">Arduino seul</option></select></label>
+  <span class="espace-flex"></span>
   <div class="puces">
     <span class="puce" id="puceCarte">Carte : non connectée</span>
     <span class="puce" id="puceModele">Modèle : aucun</span>
     <span class="puce" id="puceProgramme">Programme : arrêté</span>
   </div>
-</header>
-<div id="alerte"></div>
+  <button type="button" id="btnRecommencer">↺ Recommencer</button>
+  <span class="separateur"></span>
+  <button type="button" id="btnPanneau" title="Masquer le panneau" aria-label="Masquer le panneau">◀</button>
+  <button type="button" id="btnPleinEcran" title="Plein écran" aria-label="Plein écran">⛶</button>
+</div>
 
 <main>
 <aside>
@@ -87,35 +107,20 @@
     <div id="barres"></div>
   </div>
 
+  <details class="carte" id="carteEleves">
+    <summary>Pour les élèves (professeur)</summary>
+    <label for="consigne" class="aide">Consigne affichée aux élèves</label>
+    <textarea id="consigne" rows="4" maxlength="1500"></textarea>
+    <p class="aide champ-ia" id="modeleEleves"></p>
+    <button type="button" class="mini champ-ia" id="btnRetirerModele">Ne pas donner ce modèle</button>
+  </details>
+
 </aside>
 
 <section class="espace">
   <div id="bandeauExercice" style="display:none">
     <h2 id="exTitreAff"></h2>
     <p id="exConsigneAff"></p>
-  </div>
-  <div class="barre-outils">
-    <button type="button" class="vert" id="btnDemarrer" disabled>▶ Démarrer</button>
-    <button type="button" class="rouge" id="btnArreter" disabled>■ Arrêter</button>
-    <span class="espace-flex"></span>
-    <button type="button" id="btnRecommencer">↺ Recommencer</button>
-    <button type="button" id="btnNouveau">Nouveau</button>
-    <label class="fichier"><button type="button" id="btnOuvrir">Ouvrir…</button></label>
-    <input type="file" id="fichierProgramme" accept=".json" style="display:none">
-    <button type="button" id="btnEnregistrer" title="Télécharger le projet sur l'ordinateur">Télécharger</button>
-    <div class="menu" id="menuPartager">
-      <button type="button" class="menu-ouvrir" id="btnPartager" aria-haspopup="true" aria-expanded="false">Partager ▾</button>
-      <div class="menu-liste" hidden>
-        <button type="button" id="btnExporterExercice">Fichier exercice pour les élèves…</button>
-        <button type="button" id="btnEnregistrerMenu">Enregistrer sur mon site…</button>
-        <button type="button" id="btnMesExercices">Mes exercices (sur mon site)</button>
-        <button type="button" id="btnBalise" style="display:none" title="Récupérer le code iframe de cet exercice">&lt;/&gt; Balise iframe</button>
-      </div>
-    </div>
-    <button type="button" id="btnTout">Tout effacer</button>
-    <span class="separateur"></span>
-    <button type="button" id="btnPanneau" title="Masquer le panneau" aria-label="Masquer le panneau">◀</button>
-    <button type="button" id="btnPleinEcran" title="Plein écran" aria-label="Plein écran">⛶</button>
   </div>
   <div id="blocklyDiv"></div>
   <details id="codeGenere">
@@ -130,45 +135,19 @@
 </section>
 </main>
 
-<dialog id="dlgMesExercices">
-  <h2>Mes exercices</h2>
-  <p class="aide" id="mxMessage"></p>
-  <form id="mxConnexion" style="display:none">
-    <label>Mot de passe enseignant<input type="password" id="mxMdp" autocomplete="current-password" required></label>
-    <div class="ligne" style="margin-top:8px"><button type="submit" class="principal">Se connecter</button></div>
-  </form>
-  <div id="mxContenu" style="display:none">
-    <div class="ligne"><button type="button" class="principal" id="mxNouveau">Enregistrer l'exercice actuel…</button><button type="button" class="mini" id="mxDeconnexion">Se déconnecter</button></div>
-    <ul id="mxListe"></ul>
+<dialog id="dlgExport">
+  <h2>Exporter pour les élèves</h2>
+  <p class="aide" id="expInfo"></p>
+  <div class="choix-export">
+    <div><b>Page HTML</b><br><small>Copie figée, à déposer où tu veux.</small></div>
+    <button type="button" class="principal" id="btnExportHtml">Télécharger le HTML</button>
   </div>
-  <div class="ligne" style="margin-top:10px"><button type="button" id="mxFermer">Fermer</button></div>
-</dialog>
-
-<dialog id="dlgBalise">
-  <h2>Balise iframe</h2>
-  <p class="aide" id="balMessage"></p>
-  <textarea id="balTexte" rows="5" readonly onclick="this.select()"></textarea>
-  <div class="ligne" style="margin-top:10px"><button type="button" class="principal" id="balCopier">Copier la balise</button><button type="button" id="balFermer">Fermer</button></div>
-</dialog>
-
-<dialog id="dlgExercice">
-  <form method="dialog" id="formExercice">
-    <h2>Exercice pour les élèves</h2>
-    <label>Nom<input type="text" id="exTitre" required maxlength="120"></label>
-    <label>Nom du fichier (lettres minuscules, chiffres, tirets)<input type="text" id="exId" required maxlength="60" pattern="[a-z0-9\-]{1,60}"></label>
-    <label>Consigne pour les élèves<textarea id="exConsigne" rows="4" maxlength="1500"></textarea></label>
-    <label class="champ-ia">Lien du modèle Teachable Machine (facultatif)<input type="text" id="exModele" placeholder="https://teachablemachine.withgoogle.com/models/XXXXXXX/"></label>
-    <div class="ligne"><button type="button" class="principal" id="btnEnregistrerSite" style="display:none">Enregistrer sur mon site</button><button type="submit">Télécharger le fichier</button><button type="button" id="btnFermerExercice">Fermer</button></div>
-    <p class="aide" id="exMessageSite"></p>
-    <div id="exResultatSite" style="display:none">
-      <p class="aide">Les élèves peuvent déjà l'ouvrir. Colle cette balise dans ta page :</p>
-      <textarea id="exBaliseSite" rows="4" readonly onclick="this.select()"></textarea>
-    </div>
-    <div id="exResultat" style="display:none">
-      <p class="aide">1. Là où se trouve <b>index.html</b> sur ton site, crée un dossier <b>exercices</b> (s'il n'existe pas déjà).<br>2. Mets-y le fichier téléchargé : <b id="exFichier"></b><br>3. Colle cette balise dans ta page (remplace VOTRE-SITE) :</p>
-      <textarea id="exBalise" rows="4" readonly onclick="this.select()"></textarea>
-    </div>
-  </form>
+  <div class="choix-export">
+    <div><b>Paquet SCORM (Moodle, Éléa)</b><br><small>Pas encore disponible pour BlockLab.</small></div>
+    <button type="button" disabled>Télécharger le SCORM</button>
+  </div>
+  <p class="aide" id="expMessage" role="status"></p>
+  <div class="ligne" style="margin-top:10px"><button type="button" id="btnExportFermer">Fermer</button></div>
 </dialog>
 
 <footer>
