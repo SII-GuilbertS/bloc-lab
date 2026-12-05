@@ -19,7 +19,7 @@
     derniere: 0,
     stream: null,
     port: null, writer: null, reader: null, lecture: null, deconnexionVoulue: false,
-    lectures: {}, alerteLecture: false, running: false, frameFn: null, execution: 0, codeCourant: { starts: [], frame: '' }, idBoucle: 0, cleSauvegarde: 'ia-arduino-programme', exercice: null, exerciceEnEdition: null, api: { disponible: false, connecte: false }, modeleUrl: '', cameraPerdue: false, enRelance: false, derniereCamera: null, minuterieCamera: null, codeDemarrage: '', codeImage: '',
+    lectures: {}, alerteLecture: false, running: false, frameFn: null, execution: 0, codeCourant: { starts: [], frame: '' }, idBoucle: 0, cleSauvegarde: 'ia-arduino-programme', exercice: null, exerciceEnEdition: null, titre: '', api: { disponible: false, connecte: false }, modeleUrl: '', cameraPerdue: false, enRelance: false, derniereCamera: null, minuterieCamera: null, codeDemarrage: '', codeImage: '',
     cache: {},
     vars: {}, chrono0: Date.now(), messages: ['message1'], ex: null, numPile: 100,
     mode: 'ia'          // 'ia' (IA + Arduino) ou 'arduino' (Arduino seul)
@@ -1691,14 +1691,91 @@
     }] } }, ws);
     journal('Exemple inséré : la LED de la broche 13 clignote pour toujours.', 'info');
   }
-  function enregistrer() {
-    const donnees = { version: 1, classes: state.connues, blocs: Blockly.serialization.workspaces.save(ws) };
+  function telechargerJson(donnees, nom) {
     const lien = document.createElement('a');
-    lien.href = URL.createObjectURL(new Blob([JSON.stringify(donnees)], { type: 'application/json' }));
-    lien.download = 'programme-ia-arduino.json';
+    lien.href = URL.createObjectURL(new Blob([JSON.stringify(donnees, null, 1)], { type: 'application/json' }));
+    lien.download = nom;
     document.body.appendChild(lien); lien.click(); lien.remove();
     setTimeout(() => URL.revokeObjectURL(lien.href), 2000);
   }
+  // « Télécharger » : le projet entier (nom, consigne, modèle, blocs) dans un fichier qui porte son nom.
+  function telecharger() {
+    const infos = state.infosProjet ? state.infosProjet() : (state.exerciceEnEdition || {});
+    const modeleUrl = (!state.modeleFichiers && state.modeleUrl) || infos.modeleUrl || '';
+    const ex = construireExercice({ id: infos.id, titre: state.titre, consigne: infos.consigne || '', modeleUrl: modeleUrl, depart: infos.depart });
+    const nom = (fabriquerId(state.titre) || 'projet') + '.json';
+    telechargerJson(ex, nom);
+    journal('Projet téléchargé : ' + nom, 'info');
+  }
+
+  /* ---------- Nom du projet : un seul nom, affiché en haut à gauche ---------- */
+  const TITRE_MAX = 120;
+  function nomParDefaut(date) {
+    const d = date || new Date();
+    return 'Projet du ' + (d.getDate() === 1 ? '1er' : d.getDate()) + ' ' + d.toLocaleDateString('fr-FR', { month: 'long' });
+  }
+  const nettoyerTitre = (t) => String(t || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, TITRE_MAX).trim();
+  function definirTitre(titre) {
+    state.titre = nettoyerTitre(titre) || nomParDefaut();
+    $('nomProjet').value = state.titre;
+  }
+  // Petit texte à côté du nom : « Enregistré », « Nom non enregistré »…
+  function etatNom(texte, genre) {
+    $('etatNom').textContent = texte || '';
+    $('etatNom').className = genre || '';
+  }
+  function nomEnLecture() {
+    $('nomProjet').readOnly = true;
+    $('nomProjet').removeAttribute('title');
+  }
+  // L'utilisateur quitte le champ du nom (Entrée, Échap ou clic ailleurs).
+  function validerNom() {
+    if ($('nomProjet').readOnly) return;
+    definirTitre(nettoyerTitre($('nomProjet').value) || state.titre);   // un nom vide est ignoré
+    sauvegardeAuto();
+    if (state.surRenommage) state.surRenommage();   // sur la plateforme des profs
+    else renommerSurSite();
+  }
+  $('nomProjet').addEventListener('blur', validerNom);
+  $('nomProjet').addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') $('nomProjet').value = state.titre;
+    if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); $('nomProjet').blur(); }
+  });
+  $('crayonNom').addEventListener('click', () => { $('nomProjet').focus(); $('nomProjet').select(); });
+
+  // Repartir d'un projet vide.
+  function viderProjet() {
+    if (state.running) arreter();
+    ws.clear();
+    state.exerciceEnEdition = null;
+    state.modeleUrl = '';
+    state.modeleFichiers = false;
+    $('modelUrl').value = '';
+    definirTitre(nomParDefaut());
+    etatNom('');
+    majBoutonBalise();
+    sauvegardeAuto();
+  }
+  function nouveauProjet() {
+    if (ws.getAllBlocks(false).length && !confirm("Commencer un nouveau projet ? Le programme à l'écran sera effacé (pense à le télécharger si tu veux le garder).")) return;
+    viderProjet();
+    journal('Nouveau projet : assemble tes blocs.', 'info');
+  }
+
+  /* ---------- Menus déroulants de la barre d'outils ---------- */
+  function majMenus(ouvreur) {
+    document.querySelectorAll('.menu').forEach((m) => {
+      const b = m.querySelector('.menu-ouvrir'), liste = m.querySelector('.menu-liste');
+      const ouvrir = b === ouvreur && liste.hidden;
+      liste.hidden = !ouvrir;
+      b.setAttribute('aria-expanded', String(ouvrir));
+    });
+  }
+  document.addEventListener('click', (e) => majMenus(e.target.closest('.menu-ouvrir')));
+  // Blockly retient certains clics : on ferme aussi dès l'appui en dehors d'un menu.
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.menu')) majMenus(null); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') majMenus(null); });
+
   // Anciens programmes : « au démarrage » (avec un trou) devient « quand le programme démarre » (blocs dessous).
   function migrer(v) {
     if (Array.isArray(v)) return v.map(migrer);
@@ -1743,7 +1820,7 @@
     }
   }
   function sauvegardeAuto() {
-    try { localStorage.setItem(state.cleSauvegarde, JSON.stringify({ version: 1, classes: state.connues, blocs: Blockly.serialization.workspaces.save(ws), modifie: state.exercice ? state.exercice.modifie : undefined })); }
+    try { localStorage.setItem(state.cleSauvegarde, JSON.stringify({ version: 1, classes: state.connues, blocs: Blockly.serialization.workspaces.save(ws), modifie: state.exercice ? state.exercice.modifie : undefined, titre: state.titre, edition: state.exerciceEnEdition || undefined })); }
     catch (e) { /* stockage indisponible : sans importance */ }
   }
   let minuterieSauvegarde = null, minuterieModification = null;
@@ -1771,7 +1848,7 @@
   $('btnPanneau').addEventListener('click', () => majPanneau(!document.body.classList.contains('panneau-replie')));
   $('btnPleinEcran').addEventListener('click', basculerPleinEcran);
   document.addEventListener('fullscreenchange', () => {
-    $('btnPleinEcran').textContent = document.fullscreenElement ? '⛶ Quitter le plein écran' : '⛶ Plein écran';
+    nommerBouton('btnPleinEcran', '⛶', document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran');
     Blockly.svgResize(ws);
   });
   $('btnRelancerCamera').addEventListener('click', () => relancerCamera(true));
@@ -1780,10 +1857,14 @@
   }
   $('btnDemarrer').addEventListener('click', demarrer);
   $('btnArreter').addEventListener('click', arreter);
-  $('btnEnregistrer').addEventListener('click', enregistrer);
+  $('btnEnregistrer').addEventListener('click', telecharger);
+  $('btnNouveau').addEventListener('click', nouveauProjet);
+  $('btnEnregistrerMenu').addEventListener('click', async () => {
+    if ((await verifierApi()).connecte) ouvrirDialogueExercice(); else ouvrirMesExercices();
+  });
   $('btnExporterExercice').addEventListener('click', ouvrirDialogueExercice);
   $('btnMesExercices').addEventListener('click', ouvrirMesExercices);
-  $('btnBalise').addEventListener('click', () => { if (state.exerciceEnEdition && state.exerciceEnEdition.id) ouvrirBalise(state.exerciceEnEdition); });
+  $('btnBalise').addEventListener('click', () => { const e = state.exerciceEnEdition; if (e && e.id) ouvrirBalise({ id: e.id, titre: state.titre }); });
   $('balFermer').addEventListener('click', () => $('dlgBalise').close());
   $('balCopier').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText($('balTexte').value); $('balMessage').textContent = 'Balise copiée : colle-la dans ta page.'; }
@@ -1811,7 +1892,14 @@
     try {
       const donnees = JSON.parse(await f.text());
       if (donnees && donnees.format === EXERCICE_FORMAT) { ouvrirExerciceFichier(donnees); return; }
-      chargerDonnees(donnees); journal('Programme ouvert : ' + f.name, 'info');
+      chargerDonnees(donnees);
+      const nom = f.name.replace(/\.json$/i, '');
+      state.exerciceEnEdition = null;
+      state.modeleUrl = '';
+      definirTitre(/^programme-ia-arduino/.test(nom) ? '' : nom);
+      etatNom(''); majBoutonBalise(); sauvegardeAuto();
+      if (state.surOuvertureFichier) state.surOuvertureFichier({ titre: state.titre });
+      journal('Programme ouvert : ' + f.name, 'info');
     }
     catch (err) { journal("Ce fichier n'est pas un programme valide : " + err.message, 'err'); }
   });
@@ -1823,9 +1911,13 @@
   window.addEventListener('beforeunload', () => { if (state.running) arreter(); });
 
   /* ---------- Panneau de gauche repliable, plein écran ---------- */
+  function nommerBouton(id, icone, nom) {
+    const b = $(id);
+    b.textContent = icone; b.title = nom; b.setAttribute('aria-label', nom);
+  }
   function majPanneau(replie) {
     document.body.classList.toggle('panneau-replie', replie);
-    $('btnPanneau').textContent = replie ? '▶ Afficher le panneau' : '◀ Masquer le panneau';
+    nommerBouton('btnPanneau', replie ? '▶' : '◀', replie ? 'Afficher le panneau' : 'Masquer le panneau');
     try { localStorage.setItem('ia-arduino-panneau', replie ? '1' : '0'); } catch (e) { /* sans importance */ }
     Blockly.svgResize(ws);
   }
@@ -1852,7 +1944,6 @@
     document.body.classList.toggle('sans-ia', sans);
     $('choixMode').value = mode;
     $('titreOutil').textContent = sans ? 'Arduino par blocs' : 'IA + Arduino';
-    $('sousTitreOutil').textContent = sans ? 'Programmer une carte Arduino avec des blocs' : 'Piloter une carte avec la webcam et Teachable Machine';
     if (!state.exercice) document.title = sans ? 'Arduino par blocs' : 'IA + Arduino — pilotage par webcam';
     ws.updateToolbox(sans ? boiteSansIa : boite);
     if (sans) {   // la webcam s'éteint
@@ -1888,8 +1979,8 @@
   // Côté enseignant : fabriquer le fichier de l'exercice à partir de l'espace de travail.
   function ouvrirDialogueExercice() {
     const e = state.exerciceEnEdition || {};
-    $('exTitre').value = e.titre || '';
-    $('exId').value = e.id || '';
+    $('exTitre').value = state.titre;
+    $('exId').value = e.id || fabriquerId(state.titre);
     $('exId').dataset.modifie = e.id ? '1' : '';
     $('exConsigne').value = e.consigne || '';
     $('exModele').value = e.modeleUrl || state.modeleUrl || '';
@@ -1907,12 +1998,28 @@
     let url = sansIa() ? '' : $('exModele').value.trim();
     if (url && !/^https?:\/\//.test(url)) { journal('Le lien du modèle doit commencer par https://', 'err'); $('exModele').focus(); return null; }
     if (url && !url.endsWith('/')) url += '/';
-    const ex = {
-      format: EXERCICE_FORMAT, version: 1, id: id, titre: $('exTitre').value.trim(), consigne: $('exConsigne').value.trim(),
-      modele: url ? { url: url } : null, classes: sansIa() ? [] : state.connues.slice(),
-      blocs: Blockly.serialization.workspaces.save(ws), modifie: new Date().toISOString()
-    };
-    if (sansIa()) ex.mode = 'arduino';   // absent = « IA + Arduino » (anciens exercices)
+    definirTitre($('exTitre').value);
+    sauvegardeAuto();
+    return construireExercice({ id: id, titre: state.titre, consigne: $('exConsigne').value.trim(), modeleUrl: url,
+      depart: state.exerciceEnEdition && state.exerciceEnEdition.depart });
+  }
+  // Le « programme de départ » vu par les élèves : blocs, classes et mode. Déplacer un bloc ne compte pas.
+  function signatureDepart() {
+    const blocs = Blockly.serialization.workspaces.save(ws);
+    ((blocs.blocks && blocs.blocks.blocks) || []).forEach((b) => { delete b.x; delete b.y; });
+    return JSON.stringify([blocs, sansIa() ? [] : state.connues, state.mode]);
+  }
+  // « modifie » : quand cette date change, les élèves repartent du programme de départ. Elle n'est donc
+  // renouvelée que si ce programme a changé depuis « depart » = { sig, date }.
+  function construireExercice(infos) {
+    const sans = sansIa();
+    const ex = Object.assign({ format: EXERCICE_FORMAT, version: 1 }, infos.id ? { id: infos.id } : {}, {
+      titre: infos.titre, consigne: infos.consigne,
+      modele: !sans && infos.modeleUrl ? { url: infos.modeleUrl } : null, classes: sans ? [] : state.connues.slice(),
+      blocs: Blockly.serialization.workspaces.save(ws),
+      modifie: infos.depart && infos.depart.sig === signatureDepart() ? infos.depart.date : new Date().toISOString()
+    });
+    if (sans) ex.mode = 'arduino';   // absent = « IA + Arduino » (anciens exercices)
     return ex;
   }
   function baliseIframe(id, titre, base) {
@@ -1936,12 +2043,13 @@
   function creerFichierExercice() {
     const ex = lireFormulaireExercice();
     if (!ex) return;
-    const lien = document.createElement('a');
-    lien.href = URL.createObjectURL(new Blob([JSON.stringify(ex, null, 1)], { type: 'application/json' }));
-    lien.download = ex.id + '.json';
-    document.body.appendChild(lien); lien.click(); lien.remove();
-    setTimeout(() => URL.revokeObjectURL(lien.href), 2000);
-    state.exerciceEnEdition = { id: ex.id, titre: ex.titre, consigne: ex.consigne, modeleUrl: ex.modele ? ex.modele.url : '' };
+    telechargerJson(ex, ex.id + '.json');
+    const avant = state.exerciceEnEdition || {};
+    const surSite = !!avant.surSite && avant.id === ex.id;   // la version du site, elle, ne change pas
+    state.exerciceEnEdition = { id: ex.id, consigne: ex.consigne, modeleUrl: ex.modele ? ex.modele.url : '',
+      depart: { sig: signatureDepart(), date: ex.modifie },
+      surSite: surSite, titreSite: surSite ? avant.titreSite : undefined, modifie: surSite ? avant.modifie : undefined };
+    sauvegardeAuto();
     $('exBalise').value = baliseIframe(ex.id, ex.titre, ADRESSE_EXEMPLE);
     $('exFichier').textContent = 'exercices/' + ex.id + '.json';
     $('exResultatSite').style.display = 'none';
@@ -2043,6 +2151,8 @@
     try {
       const ex = await lireExerciceSite(id);
       ouvrirExerciceFichier(ex);
+      Object.assign(state.exerciceEnEdition, { surSite: true, titreSite: ex.titre });
+      sauvegardeAuto();
       $('dlgMesExercices').close();
     } catch (e) { $('mxMessage').textContent = "Impossible d'ouvrir l'exercice : " + e.message; }
   }
@@ -2064,13 +2174,16 @@
     try {
       const d = await appelApi('supprimer', { id: e.id });
       if (!d.ok) { $('mxMessage').textContent = d.erreur || 'Suppression impossible.'; return; }
+      if (state.exerciceEnEdition && state.exerciceEnEdition.id === e.id) { state.exerciceEnEdition.surSite = false; delete state.exerciceEnEdition.modifie; sauvegardeAuto(); }
       journal('Exercice supprimé : ' + e.id, 'info');
       await afficherListeExercices();
     } catch (err) { $('mxMessage').textContent = 'Suppression impossible : ' + err.message; }
   }
   async function enregistrerSurSite(ecraser) {
+    await fileSite;   // un renommage en cours passe d'abord
     const ex = lireFormulaireExercice();
     if (!ex) return;
+    const sig = signatureDepart();
     const enEdition = state.exerciceEnEdition || {};
     const attendu = enEdition.id === ex.id && enEdition.modifie ? enEdition.modifie : null;
     $('exMessageSite').textContent = 'Enregistrement…';
@@ -2083,7 +2196,10 @@
     }
     if (d.statut === 401) { state.api.connecte = false; majBoutonsApi(); $('exMessageSite').textContent = 'Tu n\'es plus connecté : ouvre « Mes exercices » et reconnecte-toi.'; return; }
     if (!d.ok) { $('exMessageSite').textContent = d.erreur || 'Enregistrement impossible.'; return; }
-    state.exerciceEnEdition = { id: ex.id, titre: ex.titre, consigne: ex.consigne, modeleUrl: ex.modele ? ex.modele.url : '', modifie: d.modifie };
+    state.exerciceEnEdition = { id: ex.id, consigne: ex.consigne, modeleUrl: ex.modele ? ex.modele.url : '', modifie: d.modifie,
+      surSite: true, titreSite: ex.titre, depart: { sig: sig, date: d.depart || ex.modifie } };
+    etatNom('');
+    sauvegardeAuto();
     $('exMessageSite').textContent = 'Enregistré sur ton site : exercices/' + ex.id + '.json';
     $('exBaliseSite').value = baliseIframe(ex.id, ex.titre, adresseOutil());
     $('exResultat').style.display = 'none';
@@ -2091,20 +2207,50 @@
     majBoutonBalise();
     journal('Exercice enregistré sur le site : ' + ex.id, 'info');
   }
+  // Changer seulement le nom d'un exercice du site : ni le programme ni la date vue par les élèves ne bougent.
+  let fileSite = Promise.resolve();
+  function renommerSurSite() {
+    fileSite = fileSite.then(async () => {
+      const e = state.exerciceEnEdition;
+      if (!e || !e.surSite || e.titreSite === state.titre) return;
+      const titre = state.titre;
+      const echec = (pourquoi) => { etatNom('● Nom non enregistré sur le site', 'attente'); alerte('Le nom n\'a pas été enregistré sur ton site. ' + pourquoi); journal(pourquoi, 'err'); };
+      etatNom('Enregistrement du nom…');
+      let d;
+      try { d = await appelApi('renommer', { id: e.id, titre: titre }); }
+      catch (x) { return echec('Le site est injoignable.'); }
+      if (d.statut === 401) { state.api.connecte = false; majBoutonsApi(); return echec('Tu n\'es plus connecté : ouvre « Mes exercices », reconnecte-toi, puis valide de nouveau le nom.'); }
+      if (!d.ok) return echec(d.erreur === 'Action inconnue.' ? 'Envoie la nouvelle version de api.php sur ton site.' : (d.erreur || ''));
+      e.titreSite = titre;
+      if (e.modifie === d.precedent) e.modifie = d.modifie;   // sinon : modifié ailleurs, le prochain enregistrement le signalera
+      alerte('');
+      etatNom('✓ Nom enregistré sur ton site', 'ok');
+      journal('Exercice renommé sur le site : « ' + titre + ' »', 'info');
+      sauvegardeAuto();
+    }).catch((x) => journal('Renommage impossible : ' + x.message, 'err'));
+    return fileSite;
+  }
   // Côté enseignant : rouvrir un exercice pour le modifier.
   function ouvrirExerciceFichier(ex) {
     if (!exerciceValide(ex)) { journal("Ce fichier n'est pas un exercice valide.", 'err'); return; }
     appliquerMode(ex.mode);
     chargerDonnees({ classes: ex.classes || [], blocs: ex.blocs });
-    state.exerciceEnEdition = { id: ex.id || '', titre: ex.titre, consigne: ex.consigne || '', modeleUrl: (ex.modele && ex.modele.url) || '', modifie: ex.modifie || '' };
+    definirTitre(ex.titre);
+    etatNom('');
+    state.modeleUrl = '';
+    // « revision » (api.php) sert à détecter les conflits ; « modifie » est la date vue par les élèves.
+    state.exerciceEnEdition = { id: ex.id || '', consigne: ex.consigne || '', modeleUrl: (ex.modele && ex.modele.url) || '', modifie: ex.revision || ex.modifie || '',
+      depart: ex.modifie ? { sig: signatureDepart(), date: ex.modifie } : undefined };
     if (ex.modele && ex.modele.url) $('modelUrl').value = ex.modele.url;
     majBoutonBalise();
+    sauvegardeAuto();
     if (state.surOuvertureFichier) { state.surOuvertureFichier(ex); return; }   // sur la plateforme des profs
-    journal('Exercice ouvert : « ' + ex.titre + ' ». Modifie-le, puis clique sur « Exporter comme exercice ».', 'info');
+    journal('Exercice ouvert : « ' + ex.titre + ' ».', 'info');
   }
   // Côté élève : la page est ouverte avec ?exercice=nom.
   async function demarrerModeExercice(id) {
     document.body.classList.add('mode-exercice');
+    nomEnLecture();
     if (!ID_EXERCICE.test(id)) { alerte("Le nom de l'exercice n'est pas valide."); return; }
     if (location.protocol === 'file:') { alerte("Les exercices fonctionnent depuis un site (adresse https), pas depuis un fichier ouvert sur l'ordinateur."); return; }
     let ex;
@@ -2118,6 +2264,7 @@
   // Côté élève, copie HTML autonome : l'exercice est écrit dans la page (export depuis la plateforme des profs).
   async function demarrerExerciceIntegre(balise) {
     document.body.classList.add('mode-exercice');
+    nomEnLecture();
     let ex = null;
     try { ex = JSON.parse(balise.textContent); } catch (e) { /* signalé juste après */ }
     await afficherExercice(ex, balise.dataset.id || 'integre');
@@ -2128,9 +2275,10 @@
     appliquerMode(ex.mode);
     state.cleSauvegarde = 'ia-arduino-exercice-' + id;
     document.title = ex.titre;
+    definirTitre(ex.titre);
     $('exTitreAff').textContent = ex.titre;
     $('exConsigneAff').textContent = ex.consigne || '';
-    $('bandeauExercice').style.display = 'block';
+    $('bandeauExercice').style.display = ex.consigne ? 'block' : 'none';
     let depart = { classes: ex.classes || [], blocs: ex.blocs };
     try {
       const sauve = JSON.parse(localStorage.getItem(state.cleSauvegarde) || 'null');
@@ -2165,6 +2313,7 @@
   /* ---------- Démarrage : restauration du dernier programme ---------- */
   const idExercice = new URLSearchParams(location.search).get('exercice');
   const exerciceIntegre = document.getElementById('exerciceIntegre');
+  definirTitre(nomParDefaut());
   if (PAGE_SANS_IA) {
     state.cleSauvegarde = 'bloc-lab-arduino-programme';   // brouillon séparé de celui de la page avec IA
     appliquerMode('arduino');
@@ -2182,7 +2331,12 @@
     if (location.protocol !== 'file:' && !window.SGINFO) verifierApi();
     try {
       const sauve = JSON.parse(localStorage.getItem(state.cleSauvegarde) || 'null');
-      if (sauve && sauve.blocs) chargerDonnees(sauve);
+      if (sauve && sauve.blocs) {
+        chargerDonnees(sauve);
+        if (sauve.titre) definirTitre(sauve.titre);
+        state.exerciceEnEdition = sauve.edition || null;
+        majBoutonBalise();
+      }
     } catch (e) { /* rien à restaurer */ }
   }
   recompiler();
@@ -2192,5 +2346,6 @@
 
   // Accès pour les tests automatiques
   window.iaArduino = {
-    journal, appliquerMode, sansIa, exerciceValide, conseilIframe, dansIframe, migrer, activerModele, fabriquerId, verifierApi, state, ws, boite, chargerDonnees, compiler, texteCode, ai, out, demarrer, arreter, simuler, activerTest, insererExemple, insererExemple2 };
+    journal, appliquerMode, sansIa, exerciceValide, conseilIframe, dansIframe, migrer, activerModele, fabriquerId, verifierApi, state, ws, boite, chargerDonnees, compiler, texteCode, ai, out, demarrer, arreter, simuler, activerTest, insererExemple, insererExemple2,
+    definirTitre, nomParDefaut, etatNom, viderProjet, signatureDepart };
 })();

@@ -30,8 +30,11 @@ async function ouvrir(site, requete = '', contexte) {
 }
 const message = (page, id) => page.innerText(id);
 
+// Les actions de partage sont dans le menu « Partager ▾ ».
+const partager = async (page, bouton) => { await page.click('#btnPartager'); await page.click(bouton); };
+
 async function seConnecter(page, mdp = MOT_DE_PASSE) {
-  await page.click('#btnMesExercices');
+  await partager(page, '#btnMesExercices');
   await page.fill('#mxMdp', mdp);
   await page.click('#mxConnexion button[type=submit]');
 }
@@ -40,7 +43,7 @@ test("sans config.php : « Mes exercices » explique ce qu'il manque", opt, asyn
   const site = await demarrerSite({ configurer: false, indexHtml: true });
   const { ctx, page } = await ouvrir(site);
   try {
-    await page.click('#btnMesExercices');
+    await partager(page, '#btnMesExercices');
     await page.waitForFunction(() => /config\.php/.test(document.getElementById('mxMessage').textContent));
     assert.equal(await page.isVisible('#mxConnexion'), false);
   } finally { await ctx.close(); site.arreter(); }
@@ -52,10 +55,10 @@ test("hors site (pas d'api.php) : message clair, le bouton d'enregistrement rest
     const { rmSync } = await import('node:fs');
     rmSync(site.dir + '/api.php');
     const { ctx, page } = await ouvrir(site);
-    await page.click('#btnMesExercices');
+    await partager(page, '#btnMesExercices');
     await page.waitForFunction(() => /seulement sur ton site/.test(document.getElementById('mxMessage').textContent));
     await page.click('#mxFermer');
-    await page.click('#btnExporterExercice');
+    await partager(page, '#btnExporterExercice');
     assert.equal(await page.isVisible('#btnEnregistrerSite'), false);
     assert.equal(await page.isVisible('#formExercice button[type=submit]'), true, 'le téléchargement du fichier reste possible');
     await ctx.close();
@@ -90,21 +93,23 @@ test("enseignant : connexion, enregistrer, rouvrir, modifier, dupliquer, supprim
     await page.reload(); await page.waitForFunction(() => window.iaArduino);
     await page.waitForFunction(() => window.iaArduino.state.api.connecte);
     await page.evaluate(() => window.iaArduino.ws.clear());
-    await page.click('#btnMesExercices');
+    await partager(page, '#btnMesExercices');
     await page.waitForSelector('#mxListe li');
     assert.match(await message(page, '#mxListe'), /Le clignotant/);
     await page.click('#mxListe li >> text=Ouvrir');
     await page.waitForFunction(() => window.iaArduino.ws.getAllBlocks(false).length > 0);
 
     // Exercice rouvert : le bouton « Balise iframe » est là et donne le code.
+    await page.click('#btnPartager');
     assert.equal(await page.isVisible('#btnBalise'), true);
-    await page.click('#btnBalise');
+    await page.click('#btnPartager');
+    await partager(page, '#btnBalise');
     assert.equal(await page.inputValue('#balTexte'), '<iframe src="' + site.url + '?exercice=le-clignotant" title="Le clignotant" allow="serial; camera; fullscreen" style="width:100%; height:90vh; border:0"></iframe>');
     await page.click('#balFermer');
 
     // Modifier puis enregistrer de nouveau (même nom : pas de conflit, une version est gardée).
     await page.evaluate(() => window.iaArduino.ws.getAllBlocks(false).find((b) => b.type === 'ard_led').setFieldValue('9', 'PIN'));
-    await page.click('#btnExporterExercice');
+    await partager(page, '#btnExporterExercice');
     assert.equal(await page.inputValue('#exTitre'), 'Le clignotant');
     await page.click('#btnEnregistrerSite');
     await page.waitForFunction(() => /Enregistré sur ton site/.test(document.getElementById('exMessageSite').textContent));
@@ -126,7 +131,7 @@ test("enseignant : connexion, enregistrer, rouvrir, modifier, dupliquer, supprim
     await page.click('#btnFermerExercice');
 
     // Dupliquer, puis supprimer la copie.
-    await page.click('#btnMesExercices');
+    await partager(page, '#btnMesExercices');
     await page.waitForSelector('#mxListe li');
     await page.click('#mxListe li >> text=Dupliquer');
     await page.waitForFunction(() => document.querySelectorAll('#mxListe li').length === 2);
@@ -135,7 +140,7 @@ test("enseignant : connexion, enregistrer, rouvrir, modifier, dupliquer, supprim
     await page.click('#mxListe li:has-text("le-clignotant-copie") >> text=Balise iframe');
     assert.match(await page.inputValue('#balTexte'), /\?exercice=le-clignotant-copie"/);
     await page.click('#balFermer');
-    await page.click('#btnMesExercices');
+    await partager(page, '#btnMesExercices');
     await page.waitForSelector('#mxListe li');
     await page.click('#mxListe li:has-text("le-clignotant-copie") >> text=Supprimer');
     await page.waitForFunction(() => document.querySelectorAll('#mxListe li').length === 1);
@@ -146,7 +151,7 @@ test("enseignant : connexion, enregistrer, rouvrir, modifier, dupliquer, supprim
     await page.click('#mxDeconnexion');
     await page.waitForSelector('#mxConnexion', { state: 'visible' });
     await page.click('#mxFermer');
-    await page.click('#btnExporterExercice');
+    await partager(page, '#btnExporterExercice');
     assert.equal(await page.isVisible('#btnEnregistrerSite'), false);
     assert.deepEqual(erreurs, []);
   } finally { await ctx.close(); site.arreter(); }
@@ -168,4 +173,39 @@ test("élève : ouvre l'exercice enregistré sans jamais appeler api.php", opt, 
     assert.deepEqual(appels, []);
     await ctx.close();
   } finally { site.arreter(); }
+});
+
+test('renommer en haut à gauche : le nom change sur le site, sans toucher au programme ni à la date des élèves', opt, async () => {
+  const site = await demarrerSite({ indexHtml: true });
+  const { ctx, page, erreurs } = await ouvrir(site);
+  try {
+    await seConnecter(page);
+    await page.waitForSelector('#mxContenu', { state: 'visible' });
+    await page.evaluate(() => window.iaArduino.insererExemple2());
+    await page.click('#mxNouveau');
+    await page.fill('#exTitre', 'Avant');
+    await page.click('#btnEnregistrerSite');
+    await page.waitForFunction(() => /Enregistré sur ton site/.test(document.getElementById('exMessageSite').textContent));
+    await page.click('#btnFermerExercice');
+    const avant = JSON.parse(site.lire('exercices/avant.json'));
+    // Même après un rechargement, et avec un programme modifié à l'écran.
+    await page.reload(); await page.waitForFunction(() => window.iaArduino);
+    await page.evaluate(() => window.iaArduino.ws.getAllBlocks(false).find((b) => b.type === 'ard_led').setFieldValue('9', 'PIN'));
+    await page.fill('#nomProjet', 'Après');
+    await page.press('#nomProjet', 'Enter');
+    await page.waitForFunction(() => /Nom enregistré/.test(document.getElementById('etatNom').textContent));
+    const apres = JSON.parse(site.lire('exercices/avant.json'));
+    assert.deepEqual([apres.titre, apres.modifie, apres.id], ['Après', avant.modifie, 'avant']);
+    assert.deepEqual(apres.blocs, avant.blocs);
+    assert.notEqual(apres.revision, avant.revision);
+    assert.equal(readdirSync(site.dir + '/exercices').filter((f) => f.endsWith('.json')).length, 1);
+    // L'enregistrement complet qui suit ne voit pas de faux conflit.
+    page.on('dialog', () => assert.fail('aucune question attendue'));
+    await partager(page, '#btnExporterExercice');
+    assert.deepEqual([await page.inputValue('#exTitre'), await page.inputValue('#exId')], ['Après', 'avant']);
+    await page.click('#btnEnregistrerSite');
+    await page.waitForFunction(() => /Enregistré sur ton site/.test(document.getElementById('exMessageSite').textContent));
+    assert.notEqual(JSON.parse(site.lire('exercices/avant.json')).modifie, avant.modifie, 'programme changé : nouvelle date');
+    assert.deepEqual(erreurs, []);
+  } finally { await ctx.close(); site.arreter(); }
 });

@@ -50,6 +50,9 @@ const types = (page) => page.evaluate(() => window.iaArduino.ws.getAllBlocks(fal
 const broche = (page) => page.evaluate(() => window.iaArduino.ws.getAllBlocks(false).find((b) => b.type === 'ard_led').getFieldValue('PIN'));
 const changerBroche = (page, v) => page.evaluate((x) => window.iaArduino.ws.getAllBlocks(false).find((b) => b.type === 'ard_led').setFieldValue(x, 'PIN'), v);
 
+// Les actions de partage sont dans le menu « Partager ▾ ».
+const partager = async (page, bouton) => { await page.click('#btnPartager'); await page.click(bouton); };
+
 test("mode élève : consigne, modèle et programme de départ chargés", async () => {
   fichiers.demo = exercice();
   const { ctx, page, erreurs } = await ouvrir('?exercice=demo');
@@ -136,7 +139,7 @@ test("enseignant : exporter un exercice puis le rouvrir pour le modifier", async
   const { ctx, page } = await ouvrir('');
   try {
     await page.evaluate(() => { window.iaArduino.ws.clear(); window.iaArduino.insererExemple2(); });
-    await page.click('#btnExporterExercice');
+    await partager(page, '#btnExporterExercice');
     await page.fill('#exTitre', 'Le clignotant d’Émilie');
     assert.equal(await page.inputValue('#exId'), 'le-clignotant-d-emilie');
     await page.fill('#exConsigne', 'Fais clignoter la LED.');
@@ -154,7 +157,7 @@ test("enseignant : exporter un exercice puis le rouvrir pour le modifier", async
     await page.evaluate(() => window.iaArduino.ws.clear());
     await page.setInputFiles('#fichierProgramme', { name: dl.suggestedFilename(), mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(ex)) });
     await page.waitForFunction(() => window.iaArduino.ws.getAllBlocks(false).length > 0);
-    await page.click('#btnExporterExercice');
+    await partager(page, '#btnExporterExercice');
     assert.equal(await page.inputValue('#exTitre'), 'Le clignotant d’Émilie');
     assert.equal(await page.inputValue('#exId'), 'le-clignotant-d-emilie');
     assert.equal(await page.inputValue('#exConsigne'), 'Fais clignoter la LED.');
@@ -164,7 +167,7 @@ test("enseignant : exporter un exercice puis le rouvrir pour le modifier", async
 test("enseignant : un nom de fichier invalide est refusé", async () => {
   const { ctx, page } = await ouvrir('');
   try {
-    await page.click('#btnExporterExercice');
+    await partager(page, '#btnExporterExercice');
     await page.fill('#exTitre', 'Test');
     await page.fill('#exId', '../evil');
     let telecharge = false;
@@ -172,5 +175,75 @@ test("enseignant : un nom de fichier invalide est refusé", async () => {
     await page.click('#formExercice button[type=submit]');
     await page.waitForTimeout(400);
     assert.equal(telecharge, false);
+  } finally { await ctx.close(); }
+});
+
+const nom = (page) => page.inputValue('#nomProjet');
+async function renommer(page, texte, touche = 'Enter') {
+  await page.fill('#nomProjet', texte);
+  await page.press('#nomProjet', touche);
+}
+const telecharger = async (page) => {
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#btnEnregistrer')]);
+  return { fichier: dl.suggestedFilename(), ex: JSON.parse(readFileSync(await dl.path(), 'utf8')) };
+};
+const ouvrirFichier = (page, name, contenu) => page.setInputFiles('#fichierProgramme', { name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(contenu)) });
+
+test('nom du projet : nom par défaut, modification au clic, gardé après rechargement, « Nouveau »', async () => {
+  const { ctx, page, erreurs } = await ouvrir('');
+  try {
+    const defaut = await nom(page);
+    assert.match(defaut, /^Projet du (1er|\d{1,2}) \S+$/);
+    assert.equal(await page.evaluate(() => window.iaArduino.nomParDefaut(new Date(2026, 11, 1))), 'Projet du 1er décembre');
+    await renommer(page, '  Mon clignotant  ');
+    assert.equal(await nom(page), 'Mon clignotant');
+    await page.fill('#nomProjet', 'abandonné');
+    await page.press('#nomProjet', 'Escape');
+    assert.equal(await nom(page), 'Mon clignotant', 'Échap annule');
+    await renommer(page, '   ');
+    assert.equal(await nom(page), 'Mon clignotant', 'un nom vide est ignoré');
+    await page.reload(); await page.waitForFunction(() => window.iaArduino);
+    assert.equal(await nom(page), 'Mon clignotant');
+    await page.click('#btnNouveau');
+    assert.equal(await nom(page), defaut);
+    assert.equal((await types(page)).length, 0);
+    assert.deepEqual(erreurs, []);
+  } finally { await ctx.close(); }
+});
+
+test('téléchargement : le fichier porte le nom du projet et se rouvre avec ce nom ; la date élève suit le programme', async () => {
+  const { ctx, page, erreurs } = await ouvrir('');
+  try {
+    await page.evaluate(() => { window.iaArduino.ws.clear(); window.iaArduino.insererExemple2(); });
+    await renommer(page, 'Éclairage n°2');
+    const un = await telecharger(page);
+    assert.equal(un.fichier, 'eclairage-n-2.json');
+    assert.deepEqual([un.ex.format, un.ex.titre, 'id' in un.ex], ['bloc-lab-exercice', 'Éclairage n°2', false]);
+    await page.click('#btnNouveau');
+    await ouvrirFichier(page, un.fichier, un.ex);
+    await page.waitForFunction(() => window.iaArduino.ws.getAllBlocks(false).length > 0);
+    assert.equal(await nom(page), 'Éclairage n°2');
+    // Renommer et déplacer un bloc : même date. Changer le programme : nouvelle date.
+    await renommer(page, 'Autre nom');
+    await page.evaluate(() => window.iaArduino.ws.getTopBlocks()[0].moveBy(40, 40));
+    const deux = await telecharger(page);
+    assert.deepEqual([deux.fichier, deux.ex.modifie], ['autre-nom.json', un.ex.modifie]);
+    await changerBroche(page, '9');
+    assert.notEqual((await telecharger(page)).ex.modifie, un.ex.modifie);
+    // Ancien fichier « programme » (sans nom) : le nom du fichier sert de nom.
+    await ouvrirFichier(page, 'mon-robot.json', { version: 1, classes: [], blocs: blocs('4') });
+    await page.waitForFunction(() => document.getElementById('nomProjet').value === 'mon-robot');
+    assert.deepEqual(erreurs, []);
+  } finally { await ctx.close(); }
+});
+
+test("mode élève : le nom de l'exercice est affiché, sans pouvoir être modifié", async () => {
+  fichiers.demo = exercice();
+  const { ctx, page } = await ouvrir('?exercice=demo');
+  try {
+    await page.waitForFunction(() => window.iaArduino.state.model);
+    assert.equal(await nom(page), 'Allumer la LED');
+    assert.equal(await page.getAttribute('#nomProjet', 'readonly'), '');
+    for (const b of ['#btnNouveau', '#btnPartager', '#crayonNom']) assert.equal(await page.isVisible(b), false, b);
   } finally { await ctx.close(); }
 });

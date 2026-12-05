@@ -42,10 +42,10 @@ test("panneau de gauche : replié, blocs plus larges, choix mémorisé", async (
     await page.waitForFunction(() => window.iaArduino);
     const avant = await largeurBlocs(page);
     assert.equal(await page.isVisible('aside'), true);
-    assert.equal(await page.innerText('#btnPanneau'), '◀ Masquer le panneau');
+    assert.equal(await page.getAttribute('#btnPanneau', 'aria-label'), 'Masquer le panneau');
     await page.click('#btnPanneau');
     assert.equal(await page.isVisible('aside'), false);
-    assert.equal(await page.innerText('#btnPanneau'), '▶ Afficher le panneau');
+    assert.equal(await page.getAttribute('#btnPanneau', 'aria-label'), 'Afficher le panneau');
     assert.ok(await largeurBlocs(page) > avant + 300, 'la zone de blocs prend toute la largeur');
     await page.reload(); await page.waitForFunction(() => window.iaArduino);
     assert.equal(await page.isVisible('aside'), false, 'le choix est gardé après rechargement');
@@ -61,10 +61,10 @@ test("plein écran : le bouton entre et sort du plein écran", async () => {
     await page.waitForFunction(() => window.iaArduino);
     await page.click('#btnPleinEcran');
     await page.waitForFunction(() => !!document.fullscreenElement, null, { timeout: 5000 });
-    assert.equal(await page.innerText('#btnPleinEcran'), '⛶ Quitter le plein écran');
+    assert.equal(await page.getAttribute('#btnPleinEcran', 'aria-label'), 'Quitter le plein écran');
     await page.click('#btnPleinEcran');
     await page.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 });
-    assert.equal(await page.innerText('#btnPleinEcran'), '⛶ Plein écran');
+    assert.equal(await page.getAttribute('#btnPleinEcran', 'aria-label'), 'Plein écran');
   } finally { await ctx.close(); }
 });
 

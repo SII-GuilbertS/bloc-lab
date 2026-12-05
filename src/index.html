@@ -9,7 +9,14 @@
 <body>
 
 <header>
-  <h1><span id="titreOutil">IA + Arduino</span><small id="sousTitreOutil">Piloter une carte avec la webcam et Teachable Machine</small></h1>
+  <div class="identite">
+    <div class="ligne-nom">
+      <h1><input type="text" id="nomProjet" maxlength="120" spellcheck="false" autocomplete="off" aria-label="Nom du projet" title="Clique pour renommer"></h1>
+      <span id="crayonNom" aria-hidden="true">✎</span>
+      <span id="etatNom" role="status"></span>
+    </div>
+    <small>BlockLab · <span id="titreOutil">IA + Arduino</span></small>
+  </div>
   <label id="zoneMode">Mode : <select id="choixMode"><option value="ia">IA + Arduino</option><option value="arduino">Arduino seul</option></select></label>
   <div class="puces">
     <span class="puce" id="puceCarte">Carte : non connectée</span>
@@ -91,16 +98,24 @@
     <button type="button" class="vert" id="btnDemarrer" disabled>▶ Démarrer</button>
     <button type="button" class="rouge" id="btnArreter" disabled>■ Arrêter</button>
     <span class="espace-flex"></span>
-    <button type="button" id="btnPanneau" title="Masquer ou afficher la colonne de gauche">◀ Masquer le panneau</button>
-    <button type="button" id="btnPleinEcran" title="Afficher l'outil en plein écran">⛶ Plein écran</button>
-    <button type="button" id="btnEnregistrer">Enregistrer</button>
-    <button type="button" id="btnMesExercices">Mes exercices</button>
-    <button type="button" id="btnExporterExercice">Exporter comme exercice</button>
-    <button type="button" id="btnBalise" style="display:none" title="Récupérer le code iframe de cet exercice">&lt;/&gt; Balise iframe</button>
     <button type="button" id="btnRecommencer">↺ Recommencer</button>
+    <button type="button" id="btnNouveau">Nouveau</button>
     <label class="fichier"><button type="button" id="btnOuvrir">Ouvrir…</button></label>
     <input type="file" id="fichierProgramme" accept=".json" style="display:none">
+    <button type="button" id="btnEnregistrer" title="Télécharger le projet sur l'ordinateur">Télécharger</button>
+    <div class="menu" id="menuPartager">
+      <button type="button" class="menu-ouvrir" id="btnPartager" aria-haspopup="true" aria-expanded="false">Partager ▾</button>
+      <div class="menu-liste" hidden>
+        <button type="button" id="btnExporterExercice">Fichier exercice pour les élèves…</button>
+        <button type="button" id="btnEnregistrerMenu">Enregistrer sur mon site…</button>
+        <button type="button" id="btnMesExercices">Mes exercices (sur mon site)</button>
+        <button type="button" id="btnBalise" style="display:none" title="Récupérer le code iframe de cet exercice">&lt;/&gt; Balise iframe</button>
+      </div>
+    </div>
     <button type="button" id="btnTout">Tout effacer</button>
+    <span class="separateur"></span>
+    <button type="button" id="btnPanneau" title="Masquer le panneau" aria-label="Masquer le panneau">◀</button>
+    <button type="button" id="btnPleinEcran" title="Plein écran" aria-label="Plein écran">⛶</button>
   </div>
   <div id="blocklyDiv"></div>
   <details id="codeGenere">
@@ -138,8 +153,8 @@
 
 <dialog id="dlgExercice">
   <form method="dialog" id="formExercice">
-    <h2>Exporter comme exercice</h2>
-    <label>Titre<input type="text" id="exTitre" required maxlength="80"></label>
+    <h2>Exercice pour les élèves</h2>
+    <label>Nom<input type="text" id="exTitre" required maxlength="120"></label>
     <label>Nom du fichier (lettres minuscules, chiffres, tirets)<input type="text" id="exId" required maxlength="60" pattern="[a-z0-9\-]{1,60}"></label>
     <label>Consigne pour les élèves<textarea id="exConsigne" rows="4" maxlength="1500"></textarea></label>
     <label class="champ-ia">Lien du modèle Teachable Machine (facultatif)<input type="text" id="exModele" placeholder="https://teachablemachine.withgoogle.com/models/XXXXXXX/"></label>

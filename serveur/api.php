@@ -43,7 +43,7 @@ if ($exigerHttps && !$https && !$local) {
 
 $action = $_GET['action'] ?? '';
 $methode = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-$ecriture = in_array($action, ['connexion', 'deconnexion', 'enregistrer', 'supprimer'], true);
+$ecriture = in_array($action, ['connexion', 'deconnexion', 'enregistrer', 'renommer', 'supprimer'], true);
 if ($ecriture) {
     if ($methode !== 'POST') erreur(405, 'Méthode non autorisée.');
     // Protection contre les requêtes venues d'un autre site : cet en-tête ne peut pas être envoyé sans autorisation.
@@ -111,6 +111,32 @@ function profondeur($v, int $n = 0): int {
     foreach ($v as $x) { $m = max($m, profondeur($x, $n + 1)); if ($m > 80) break; }
     return $m;
 }
+// Deux dates par exercice : « modifie » (vue par les élèves : si elle change, ils repartent du programme de départ)
+// et « revision » (renouvelée à chaque écriture, pour détecter les conflits). Anciens fichiers : revision = modifie.
+function revision(?array $ex): string {
+    return (string) ($ex['revision'] ?? $ex['modifie'] ?? '');
+}
+// Le programme de départ : blocs, classes et mode. Déplacer un bloc ne compte pas.
+function depart(array $ex): string {
+    $blocs = $ex['blocs'] ?? [];
+    if (isset($blocs['blocks']['blocks']) && is_array($blocs['blocks']['blocks'])) {
+        foreach ($blocs['blocks']['blocks'] as &$b) { if (is_array($b)) unset($b['x'], $b['y']); }
+        unset($b);
+    }
+    return (string) json_encode([$blocs, $ex['classes'] ?? [], $ex['mode'] ?? 'ia']);
+}
+// Garde la version actuelle (les 5 dernières).
+function garderVersion(string $donnees, string $id, string $chemin): void {
+    $dv = $donnees . '/versions/' . $id;
+    dossier($dv);
+    copy($chemin, $dv . '/' . gmdate('Ymd-His') . sprintf('-%06d', (int) (fmod(microtime(true), 1) * 1000000)) . '.json');
+    $anciennes = glob($dv . '/*.json') ?: [];
+    sort($anciennes);
+    foreach (array_slice($anciennes, 0, max(0, count($anciennes) - VERSIONS_GARDEES)) as $vieille) @unlink($vieille);
+}
+function titreValide($t): bool {
+    return is_string($t) && trim($t) !== '' && longueur($t) <= 120;
+}
 function lireExercice(string $chemin): ?array {
     if (!is_file($chemin) || filesize($chemin) > TAILLE_MAX) return null;
     $d = json_decode((string) file_get_contents($chemin), true);
@@ -160,7 +186,7 @@ if ($action === 'deconnexion') {
     repondre(200, ['ok' => true]);
 }
 
-if (in_array($action, ['liste', 'enregistrer', 'supprimer'], true)) {
+if (in_array($action, ['liste', 'enregistrer', 'renommer', 'supprimer'], true)) {
     if (!$configure) erreur(503, "L'enregistrement n'est pas encore installé sur ce site (fichier config.php absent).");
     if (!$connecte) erreur(401, 'Connecte-toi d\'abord avec ton mot de passe.');
 }
@@ -172,7 +198,7 @@ if ($action === 'liste') {
         if (!idValide($id)) continue;
         $ex = lireExercice($chemin);
         if (!$ex) continue;
-        $liste[] = ['id' => $id, 'titre' => (string) ($ex['titre'] ?? $id), 'modifie' => (string) ($ex['modifie'] ?? ''), 'taille' => filesize($chemin)];
+        $liste[] = ['id' => $id, 'titre' => (string) ($ex['titre'] ?? $id), 'modifie' => revision($ex), 'taille' => filesize($chemin)];
     }
     usort($liste, fn($a, $b) => strcmp($b['modifie'], $a['modifie']));
     repondre(200, ['ok' => true, 'exercices' => $liste]);
@@ -184,7 +210,7 @@ if ($action === 'enregistrer') {
     if (!is_array($ex) || ($ex['format'] ?? '') !== 'bloc-lab-exercice' || ($ex['version'] ?? 0) !== 1) erreur(400, "Ce n'est pas un exercice valide.");
     $id = $ex['id'] ?? null;
     if (!idValide($id)) erreur(400, "Nom de fichier invalide : lettres minuscules, chiffres et tirets seulement.");
-    if (!is_string($ex['titre'] ?? null) || trim($ex['titre']) === '' || longueur($ex['titre']) > 120) erreur(400, 'Titre manquant ou trop long.');
+    if (!titreValide($ex['titre'] ?? null)) erreur(400, 'Titre manquant ou trop long.');
     if (isset($ex['consigne']) && (!is_string($ex['consigne']) || longueur($ex['consigne']) > 3000)) erreur(400, 'Consigne trop longue.');
     if (!isset($ex['blocs']) || !is_array($ex['blocs']) || profondeur($ex['blocs']) > 80) erreur(400, 'Programme invalide.');
     $modele = $ex['modele'] ?? null;
@@ -201,6 +227,7 @@ if ($action === 'enregistrer') {
         'classes' => array_values(array_filter((array) ($ex['classes'] ?? []), 'is_string')),
         'blocs' => $ex['blocs'],
         'modifie' => '',
+        'revision' => '',
     ];
     if (($ex['mode'] ?? null) === 'arduino') $propre['mode'] = 'arduino';   // « Arduino seul » (sans IA)
     if (strlen((string) json_encode($propre)) > TAILLE_MAX) erreur(413, 'Exercice trop gros.');
@@ -209,8 +236,9 @@ if ($action === 'enregistrer') {
     $v = verrou($dossierDonnees);
     $chemin = $dossierExercices . '/' . $id . '.json';
     $actuel = lireExercice($chemin);
-    // Date de modification fixée par le serveur (au millième de seconde, toujours différente de la précédente).
-    $propre['modifie'] = horodatage((string) ($actuel['modifie'] ?? ''));
+    // Dates fixées par le serveur (au millième de seconde, toujours différentes de la précédente).
+    $propre['revision'] = horodatage(revision($actuel));
+    $propre['modifie'] = $actuel !== null && depart($actuel) === depart($propre) ? (string) ($actuel['modifie'] ?? '') : $propre['revision'];
     $json = json_encode($propre, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
     if ($json === false || strlen($json) > TAILLE_MAX) {
         if ($v) fclose($v);
@@ -218,22 +246,49 @@ if ($action === 'enregistrer') {
     }
     if ($actuel !== null || is_file($chemin)) {
         $attendu = $d['modifieAttendu'] ?? null;
-        $courant = (string) ($actuel['modifie'] ?? '');
+        $courant = revision($actuel);
         if (empty($d['ecraser']) && $attendu !== $courant) {
             if ($v) fclose($v);
             erreur(409, 'Cet exercice a été modifié ailleurs depuis ton ouverture.', ['conflit' => true, 'modifie' => $courant]);
         }
-        // Garde l'ancienne version (les 5 dernières).
-        $dv = $dossierDonnees . '/versions/' . $id;
-        dossier($dv);
-        copy($chemin, $dv . '/' . gmdate('Ymd-His') . sprintf('-%06d', (int) (fmod(microtime(true), 1) * 1000000)) . '.json');
-        $anciennes = glob($dv . '/*.json') ?: [];
-        sort($anciennes);
-        foreach (array_slice($anciennes, 0, max(0, count($anciennes) - VERSIONS_GARDEES)) as $vieille) @unlink($vieille);
+        garderVersion($dossierDonnees, $id, $chemin);
     }
     ecritureSure($chemin, $json);
     if ($v) fclose($v);
-    repondre(200, ['ok' => true, 'id' => $id, 'modifie' => $propre['modifie']]);
+    // « modifie » de la réponse : à renvoyer dans « modifieAttendu » ; « depart » : la date vue par les élèves.
+    repondre(200, ['ok' => true, 'id' => $id, 'modifie' => $propre['revision'], 'depart' => $propre['modifie']]);
+}
+
+// Changer seulement le nom : le programme et la date vue par les élèves ne bougent pas.
+if ($action === 'renommer') {
+    $d = corps();
+    $id = $d['id'] ?? null;
+    if (!idValide($id)) erreur(400, 'Nom de fichier invalide.');
+    if (!titreValide($d['titre'] ?? null)) erreur(400, 'Titre manquant ou trop long.');
+    protegerDossiers($dossierExercices, $dossierDonnees);
+    $v = verrou($dossierDonnees);
+    $chemin = $dossierExercices . '/' . $id . '.json';
+    $actuel = lireExercice($chemin);
+    if ($actuel === null) {
+        if ($v) fclose($v);
+        erreur(404, 'Exercice introuvable sur le site.');
+    }
+    $precedent = revision($actuel);
+    $actuel['titre'] = trim($d['titre']);
+    $actuel['revision'] = horodatage($precedent);
+    // Relu sans « tableaux associatifs » pour que les objets vides des blocs restent des objets.
+    $objet = json_decode((string) file_get_contents($chemin));
+    $objet->titre = $actuel['titre'];
+    $objet->revision = $actuel['revision'];
+    $json = json_encode($objet, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+    if ($json === false || strlen($json) > TAILLE_MAX) {
+        if ($v) fclose($v);
+        erreur(413, 'Exercice trop gros.');
+    }
+    garderVersion($dossierDonnees, $id, $chemin);
+    ecritureSure($chemin, $json);
+    if ($v) fclose($v);
+    repondre(200, ['ok' => true, 'id' => $id, 'modifie' => $actuel['revision'], 'precedent' => $precedent]);
 }
 
 if ($action === 'supprimer') {
