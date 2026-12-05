@@ -116,15 +116,16 @@
   body.mode-exercice #btnRecommencer { display: inline-block; }
   body.mode-exercice #actionsProjet, body.mode-exercice #carteEleves, body.mode-exercice .pastille-outil { display: none; }
   body.modele-fourni #carteModele { display: none; }
-  /* Plateforme des profs (plateforme.js) : ses boutons remplacent le menu autonome. */
-  body.plateforme #menuPlus { display: none; }
+  /* Plateforme des profs (plateforme.js) : la barre commune (barre.js) remplace l'en-tête. */
+  body.plateforme > header:not(.sgb) { display: none; }
+  body.plateforme header.sgb { background: #1d3557; color: #fff; border-bottom: 4px solid #6b3fa8; padding: 7px 14px; gap: 8px 12px; }
+  body.plateforme .sgb input.sgb-nom { width: auto; padding: 3px 10px; font-size: 17px; font-weight: 700; color: #fff; background: #2a466f; border: 1px solid #8fa6c4; }
+  /* Les règles générales des boutons ne doivent pas effacer le texte clair de la barre au survol. */
+  body.plateforme header.sgb button:hover:not(:disabled) { background: #2a466f; }
+  body.plateforme header.sgb button.sgb-principal:hover:not(:disabled), body.plateforme header.sgb .sgb-menu button:hover:not(:disabled) { background: #e8f1fb; }
   #pfMessage { padding: 8px 12px; background: #eff6ff; border-bottom: 1px solid #bfdbfe; font-size: 14px; }
-  #pfMessage.erreur, #pfMessage.conflit, #pfMessage.connexion, #pfMessage.reseau { background: #fef2f2; border-color: #fecaca; }
-  #pfMessage a { margin-right: 8px; }
-  #pfListe { list-style: none; margin: 10px 0; padding: 0; }
-  #pfListe li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; align-items: center; padding: 8px 0; border-top: 1px solid var(--gris-200); }
-  #pfListe small { color: var(--gris-600); }
-  #pfListe span:last-child { display: flex; gap: 4px; flex-wrap: wrap; }
+  #pfMessage.erreur { background: #fef2f2; border-color: #fecaca; }
+  #pfMessage span { margin-right: 8px; }
   #bandeauExercice { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: var(--rayon); padding: 10px 14px; margin-bottom: 8px; }
   #bandeauExercice h2 { display: none; }   /* le nom est déjà affiché en haut à gauche */
   #bandeauExercice p { margin: 0; white-space: pre-wrap; }

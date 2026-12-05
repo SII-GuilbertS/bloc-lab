@@ -1749,7 +1749,8 @@
   }
 
   /* ---------- Hors plateforme : consigne, modèle donné aux élèves et état du projet ---------- */
-  const autonome = () => !window.SGINFO && !document.body.classList.contains('mode-exercice');
+  // « barreEnEchec » : sur la plateforme, mais sa barre n'a pas pu s'afficher : la page se comporte comme seule.
+  const autonome = () => (!window.SGINFO || state.barreEnEchec) && !document.body.classList.contains('mode-exercice');
   // Empreinte courte de tout ce que contient le fichier du projet.
   function empreinte() {
     const texte = JSON.stringify([state.titre, state.consigne, sansIa() ? '' : modeleDuProjet(), signatureDepart()]);
@@ -1803,8 +1804,7 @@
     if ($('nomProjet').readOnly) return;
     definirTitre(nettoyerTitre($('nomProjet').value) || state.titre);   // un nom vide est ignoré
     sauvegardeAuto();
-    if (state.surRenommage) state.surRenommage();   // sur la plateforme des profs
-    else majEtatProjet();
+    majEtatProjet();
   }
   $('nomProjet').addEventListener('blur', validerNom);
   $('nomProjet').addEventListener('keydown', (e) => {
@@ -2165,5 +2165,5 @@
   // Accès pour les tests automatiques
   window.iaArduino = {
     journal, appliquerMode, sansIa, exerciceValide, conseilIframe, dansIframe, migrer, activerModele, fabriquerId, definirConsigne, modeleDuProjet, sauvegardeAuto, state, ws, boite, chargerDonnees, compiler, texteCode, ai, out, demarrer, arreter, simuler, activerTest, insererExemple, insererExemple2,
-    definirTitre, nomParDefaut, etatNom, viderProjet, signatureDepart };
+    definirTitre, nomParDefaut, etatNom, viderProjet, signatureDepart, telecharger };
 })();
