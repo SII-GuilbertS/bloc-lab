@@ -73,6 +73,12 @@
     #blocklyDiv { min-height: 480px; }
   }
 
+  /* Mode « Arduino seul » : tout ce qui concerne l'IA est caché. */
+  #zoneMode { font-size: 13px; color: var(--gris-600); display: flex; align-items: center; gap: 6px; }
+  #zoneMode select { width: auto; padding: 4px 8px; }
+  body.sans-ia #carteModele, body.sans-ia #carteCamera, body.sans-ia #puceModele, body.sans-ia .champ-ia { display: none; }
+  body[data-sans-ia] #zoneMode, body.mode-exercice #zoneMode { display: none; }
+
   #btnRecommencer { display: none; }
   body.mode-exercice #btnRecommencer { display: inline-block; }
   body.mode-exercice #btnEnregistrer, body.mode-exercice #btnExporterExercice, body.mode-exercice #btnMesExercices, body.mode-exercice #btnBalise, body.mode-exercice label.fichier, body.mode-exercice #btnTout { display: none; }

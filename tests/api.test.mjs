@@ -177,3 +177,15 @@ test("npm run mot-de-passe : crée config.php sans y écrire le mot de passe", o
   assert.doesNotMatch(contenu, /un-mot-de-passe-assez-long/);
   assert.doesNotMatch(r.stdout + r.stderr, /un-mot-de-passe-assez-long/);
 });
+
+test("api.php : le mode « Arduino seul » est gardé, tout autre mode est ignoré", opt, async () => {
+  const site = await demarrerSite();
+  try {
+    const c = client(site);
+    await c.connexion();
+    assert.equal((await c.appel('enregistrer', { exercice: exerciceTest({ id: 'seul', mode: 'arduino', modele: null }) })).statut, 200);
+    assert.equal(JSON.parse(site.lire('exercices/seul.json')).mode, 'arduino');
+    assert.equal((await c.appel('enregistrer', { exercice: exerciceTest({ id: 'autre', mode: 'nimporte' }) })).statut, 200);
+    assert.equal('mode' in JSON.parse(site.lire('exercices/autre.json')), false);
+  } finally { site.arreter(); }
+});

@@ -21,7 +21,8 @@
     port: null, writer: null, reader: null, lecture: null, deconnexionVoulue: false,
     lectures: {}, alerteLecture: false, running: false, frameFn: null, execution: 0, codeCourant: { starts: [], frame: '' }, idBoucle: 0, cleSauvegarde: 'ia-arduino-programme', exercice: null, exerciceEnEdition: null, api: { disponible: false, connecte: false }, modeleUrl: '', cameraPerdue: false, enRelance: false, derniereCamera: null, minuterieCamera: null, codeDemarrage: '', codeImage: '',
     cache: {},
-    vars: {}, chrono0: Date.now(), messages: ['message1'], ex: null, numPile: 100
+    vars: {}, chrono0: Date.now(), messages: ['message1'], ex: null, numPile: 100,
+    mode: 'ia'          // 'ia' (IA + Arduino) ou 'arduino' (Arduino seul)
   };
 
   /* ---------- Journal et puces ---------- */
@@ -773,6 +774,15 @@
     ]
   };
 
+  // Mode « Arduino seul » : les mêmes catégories, sans « IA ».
+  const boiteSansIa = { kind: 'categoryToolbox', contents: boite.contents.filter((c) => c.name !== 'IA') };
+  const BLOCS_IA = ['ia_reconnait', 'ia_confiance', 'ia_top', 'ia_hat'];
+  const utiliseIa = (obj) => !!obj && typeof obj === 'object' && (BLOCS_IA.includes(obj.type) || Object.values(obj).some(utiliseIa));
+  const sansIa = () => state.mode === 'arduino';
+  // Page légère « arduino.html » : construite sans les bibliothèques d'IA, elle reste toujours en « Arduino seul ».
+  const PAGE_SANS_IA = document.body.hasAttribute('data-sans-ia');
+  const AVIS_PAGE_SANS_IA = "Ce programme utilise l'IA : cette page ne la contient pas. Ouvre-le avec la page « IA + Arduino ».";
+
   /* ---------- Apparence « mBlock » : couleurs vives, retrait réduit des boucles ---------- */
   const COULEURS = {
     ev_blocks: ['#F5B800', '#C99700'], ct_blocks: ['#F28C28', '#C4701B'], ia_blocks: ['#8F5BD0', '#7140AE'],
@@ -1351,6 +1361,7 @@
     video.srcObject = null;
   }
   function lancerAnalyse() {
+    if (sansIa()) { arreterCamera(); return; }
     state.analyse = true;
     state.idBoucle += 1;
     boucleAnalyse(state.idBoucle);
@@ -1382,6 +1393,7 @@
     nouvellesClasses(labels);
     puce('puceModele', 'Modèle : ' + labels.length + ' classes', 'ok');
     journal('Modèle chargé (' + nom + ') : ' + labels.join(', '), 'info');
+    if (sansIa()) { majBoutons(); return; }   // on est passé en « Arduino seul » pendant le chargement
     try {
       await demarrerCamera();
       $('apercu').classList.add('actif');
@@ -1642,7 +1654,7 @@
     majBoutons();
   }
   function majBoutons() {
-    const pret = !!state.model || state.testMode;
+    const pret = sansIa() || !!state.model || state.testMode;
     $('btnDemarrer').disabled = !pret || state.running;
     $('btnArreter').disabled = !state.running;
   }
@@ -1724,6 +1736,11 @@
     ajouterConnues(classesDansJson(donnees.blocs, []));
     ajouterMessages(messagesDansJson(donnees.blocs, []));
     Blockly.serialization.workspaces.load(migrer(donnees.blocs), ws);
+    // Un programme avec des blocs IA ne peut pas rester en « Arduino seul ».
+    if (sansIa() && utiliseIa(donnees.blocs)) {
+      if (PAGE_SANS_IA) { alerte(AVIS_PAGE_SANS_IA); journal(AVIS_PAGE_SANS_IA, 'err'); }
+      else appliquerMode('ia');
+    }
   }
   function sauvegardeAuto() {
     try { localStorage.setItem(state.cleSauvegarde, JSON.stringify({ version: 1, classes: state.connues, blocs: Blockly.serialization.workspaces.save(ws), modifie: state.exercice ? state.exercice.modifie : undefined })); }
@@ -1825,6 +1842,40 @@
   }
   try { if (localStorage.getItem('ia-arduino-panneau') === '1') majPanneau(true); } catch (e) { /* rien à restaurer */ }
 
+  /* ---------- Modes : « IA + Arduino » ou « Arduino seul » ---------- */
+  function appliquerMode(mode) {
+    mode = PAGE_SANS_IA || mode === 'arduino' ? 'arduino' : 'ia';
+    if (mode === state.mode) return;
+    if (state.running) arreter();
+    state.mode = mode;
+    const sans = sansIa();
+    document.body.classList.toggle('sans-ia', sans);
+    $('choixMode').value = mode;
+    $('titreOutil').textContent = sans ? 'Arduino par blocs' : 'IA + Arduino';
+    $('sousTitreOutil').textContent = sans ? 'Programmer une carte Arduino avec des blocs' : 'Piloter une carte avec la webcam et Teachable Machine';
+    if (!state.exercice) document.title = sans ? 'Arduino par blocs' : 'IA + Arduino — pilotage par webcam';
+    ws.updateToolbox(sans ? boiteSansIa : boite);
+    if (sans) {   // la webcam s'éteint
+      clearTimeout(state.minuterieCamera);
+      state.cameraPerdue = false;
+      arreterCamera();
+    } else if (state.model) relancerCamera(false);
+    majBoutons();
+    Blockly.svgResize(ws);
+  }
+  // Choix fait à la main dans la liste « Mode » (mémorisé dans le navigateur).
+  function choisirMode(mode) {
+    if (mode === 'arduino' && utiliseIa(Blockly.serialization.workspaces.save(ws))) {
+      $('choixMode').value = state.mode;
+      alerte("Ton programme contient des blocs « IA » : retire-les (ou « Tout effacer ») avant de passer en « Arduino seul ».");
+      return;
+    }
+    alerte('');
+    appliquerMode(mode);
+    try { localStorage.setItem('ia-arduino-mode', state.mode); } catch (e) { /* sans importance */ }
+  }
+  $('choixMode').addEventListener('change', (e) => choisirMode(e.target.value));
+
   /* ---------- Exercices : fichier .json, mode élève (?exercice=nom) ---------- */
   const EXERCICE_FORMAT = 'bloc-lab-exercice';
   const ID_EXERCICE = /^[a-z0-9-]{1,60}$/;
@@ -1853,14 +1904,16 @@
     const id = $('exId').value.trim();
     if (!ID_EXERCICE.test(id)) { $('exId').setCustomValidity('Lettres minuscules, chiffres et tirets seulement.'); $('exId').reportValidity(); return null; }
     $('exId').setCustomValidity('');
-    let url = $('exModele').value.trim();
+    let url = sansIa() ? '' : $('exModele').value.trim();
     if (url && !/^https?:\/\//.test(url)) { journal('Le lien du modèle doit commencer par https://', 'err'); $('exModele').focus(); return null; }
     if (url && !url.endsWith('/')) url += '/';
-    return {
+    const ex = {
       format: EXERCICE_FORMAT, version: 1, id: id, titre: $('exTitre').value.trim(), consigne: $('exConsigne').value.trim(),
-      modele: url ? { url: url } : null, classes: state.connues.slice(),
+      modele: url ? { url: url } : null, classes: sansIa() ? [] : state.connues.slice(),
       blocs: Blockly.serialization.workspaces.save(ws), modifie: new Date().toISOString()
     };
+    if (sansIa()) ex.mode = 'arduino';   // absent = « IA + Arduino » (anciens exercices)
+    return ex;
   }
   function baliseIframe(id, titre, base) {
     const titreHtml = String(titre).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -1869,7 +1922,7 @@
   // Fenêtre « Balise iframe » : le code à coller dans la page du site, pour l'exercice ouvert.
   function ouvrirBalise(e) {
     const surSite = location.protocol !== 'file:';
-    $('balTexte').value = baliseIframe(e.id, e.titre, surSite ? adresseOutil() : 'https://VOTRE-SITE/atelier-blocs/');
+    $('balTexte').value = baliseIframe(e.id, e.titre, surSite ? adresseOutil() : ADRESSE_EXEMPLE);
     $('balMessage').textContent = 'Exercice « ' + e.titre + ' ». ' + (surSite ? '' : "Remplace VOTRE-SITE par l'adresse de ton site. ") + 'Colle cette balise dans la page où les élèves doivent le voir :';
     $('dlgBalise').showModal();
   }
@@ -1877,6 +1930,7 @@
     const e = state.exerciceEnEdition;
     $('btnBalise').style.display = e && e.id ? '' : 'none';
   }
+  const ADRESSE_EXEMPLE = 'https://VOTRE-SITE/atelier-blocs/' + (PAGE_SANS_IA ? 'arduino.html' : '');
   // Adresse de l'outil sans ce qui suit le « ? » ni « index.html ».
   const adresseOutil = () => location.href.split(/[?#]/)[0].replace(/index\.html$/, '');
   function creerFichierExercice() {
@@ -1888,7 +1942,7 @@
     document.body.appendChild(lien); lien.click(); lien.remove();
     setTimeout(() => URL.revokeObjectURL(lien.href), 2000);
     state.exerciceEnEdition = { id: ex.id, titre: ex.titre, consigne: ex.consigne, modeleUrl: ex.modele ? ex.modele.url : '' };
-    $('exBalise').value = baliseIframe(ex.id, ex.titre, 'https://VOTRE-SITE/atelier-blocs/');
+    $('exBalise').value = baliseIframe(ex.id, ex.titre, ADRESSE_EXEMPLE);
     $('exFichier').textContent = 'exercices/' + ex.id + '.json';
     $('exResultatSite').style.display = 'none';
     $('exResultat').style.display = 'block';
@@ -2040,6 +2094,7 @@
   // Côté enseignant : rouvrir un exercice pour le modifier.
   function ouvrirExerciceFichier(ex) {
     if (!exerciceValide(ex)) { journal("Ce fichier n'est pas un exercice valide.", 'err'); return; }
+    appliquerMode(ex.mode);
     chargerDonnees({ classes: ex.classes || [], blocs: ex.blocs });
     state.exerciceEnEdition = { id: ex.id || '', titre: ex.titre, consigne: ex.consigne || '', modeleUrl: (ex.modele && ex.modele.url) || '', modifie: ex.modifie || '' };
     if (ex.modele && ex.modele.url) $('modelUrl').value = ex.modele.url;
@@ -2070,6 +2125,7 @@
   async function afficherExercice(ex, id) {
     if (!exerciceValide(ex)) { alerte("Ce fichier n'est pas un exercice valide."); return; }
     state.exercice = ex;
+    appliquerMode(ex.mode);
     state.cleSauvegarde = 'ia-arduino-exercice-' + id;
     document.title = ex.titre;
     $('exTitreAff').textContent = ex.titre;
@@ -2084,6 +2140,8 @@
       }
     } catch (e) { /* rien à restaurer */ }
     chargerDonnees(depart);
+    if (PAGE_SANS_IA && ex.modele) { alerte(AVIS_PAGE_SANS_IA); return; }
+    if (sansIa()) return;
     let u = '';
     if (ex.modele && ex.modele.dossier) u = new URL('exercices/' + id + '/', location.href).href;
     else if (ex.modele && /^https?:\/\//.test(ex.modele.url || '')) u = ex.modele.url.endsWith('/') ? ex.modele.url : ex.modele.url + '/';
@@ -2107,6 +2165,12 @@
   /* ---------- Démarrage : restauration du dernier programme ---------- */
   const idExercice = new URLSearchParams(location.search).get('exercice');
   const exerciceIntegre = document.getElementById('exerciceIntegre');
+  if (PAGE_SANS_IA) {
+    state.cleSauvegarde = 'bloc-lab-arduino-programme';   // brouillon séparé de celui de la page avec IA
+    appliquerMode('arduino');
+  } else if (idExercice === null && !exerciceIntegre) {
+    try { appliquerMode(localStorage.getItem('ia-arduino-mode')); } catch (e) { /* mode IA */ }
+  }
   if (window.SGINFO && idExercice !== null) {
     // Éditeur sur la plateforme : plateforme.js ouvre l'exercice. Le brouillon habituel n'est pas écrasé.
     state.cleSauvegarde = 'ia-arduino-plateforme-' + idExercice;
@@ -2123,9 +2187,10 @@
   }
   recompiler();
   majPuceCarte();
-  journal('Bienvenue ! Étape 1 : connecte la carte. Étape 2 : charge le modèle. Étape 3 : assemble les blocs, puis clique sur Démarrer.', 'info');
+  journal(sansIa() ? 'Bienvenue ! Connecte la carte, assemble les blocs, puis clique sur Démarrer.'
+    : 'Bienvenue ! Étape 1 : connecte la carte. Étape 2 : charge le modèle. Étape 3 : assemble les blocs, puis clique sur Démarrer.', 'info');
 
   // Accès pour les tests automatiques
   window.iaArduino = {
-    journal, exerciceValide, conseilIframe, dansIframe, migrer, activerModele, fabriquerId, verifierApi, state, ws, boite, chargerDonnees, compiler, texteCode, ai, out, demarrer, arreter, simuler, activerTest, insererExemple, insererExemple2 };
+    journal, appliquerMode, sansIa, exerciceValide, conseilIframe, dansIframe, migrer, activerModele, fabriquerId, verifierApi, state, ws, boite, chargerDonnees, compiler, texteCode, ai, out, demarrer, arreter, simuler, activerTest, insererExemple, insererExemple2 };
 })();

@@ -416,3 +416,27 @@ test('page élève du lecteur : identifiant de la plateforme (32 caractères hex
     assert.deepEqual(page.erreurs, []);
   } finally { await ctx.close(); }
 });
+
+test("mode « Arduino seul » : enregistré avec l'exercice, rétabli à l'ouverture et chez l'élève", async () => {
+  const { ctx, page } = await editeur();
+  try {
+    await page.selectOption('#choixMode', 'arduino');
+    await poser(page, pile(1));
+    await page.click('#pfEnregistrer');
+    assert.equal(await page.isVisible('#pfModele'), false);
+    await page.fill('#pfTitre', 'Sans IA');
+    await page.click('#pfForm button[type=submit]');
+    await message(page, /Enregistré sur ton espace/);
+    const p = (await projets(page))[0];
+    assert.equal(p.donnees.mode, 'arduino');
+    assert.equal(p.donnees.modele, null);
+    publies[p.id] = Object.assign({ id: p.id }, p.donnees);
+    await page.evaluate(() => localStorage.setItem('ia-arduino-mode', 'ia'));
+    const autre = await nouvellePage(ctx, adresse + '/outils/blocs/plateforme.html?exercice=' + p.id);
+    await autre.waitForFunction(() => window.iaArduino.sansIa());
+    assert.equal(await autre.isVisible('#carteCamera'), false);
+    const eleve = await nouvellePage(ctx, adresse + '/blocs/?exercice=' + p.id);
+    await eleve.waitForFunction(() => window.iaArduino.sansIa() && window.iaArduino.ws.getAllBlocks(false).length > 0);
+    assert.deepEqual(page.erreurs.concat(autre.erreurs, eleve.erreurs), []);
+  } finally { await ctx.close(); }
+});

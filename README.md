@@ -13,6 +13,15 @@ Projet de technologie, cycle 4 (5ème), Collège Bétance. Objectif à terme : u
 
 Sans carte ni webcam, le « mode test » simule la reconnaissance et affiche les commandes dans le journal.
 
+## Arduino seul (sans IA)
+
+Deux façons d'avoir les blocs et la carte, sans webcam ni modèle :
+
+- **La page `dist/arduino.html`** (ou `site/arduino.html`) : toujours sans IA, environ deux fois plus légère, utilisable hors ligne.
+- **La liste « Mode »** en haut de la page complète : « IA + Arduino » ou « Arduino seul ». Le choix est mémorisé. On ne peut pas passer en « Arduino seul » tant que le programme contient des blocs « IA ».
+
+En « Arduino seul » : brancher la carte, téléverser (une fois), connecter, assembler les blocs, « ▶ Démarrer ». Un exercice créé dans ce mode s'ouvre sans IA chez l'élève, sur les deux pages. Il ne faut **pas** retéléverser le programme de la carte pour cette mise à jour.
+
 ## Blocs disponibles
 
 | Catégorie | Blocs |
@@ -36,7 +45,7 @@ Les broches D0 et D1 sont volontairement absentes : elles servent à la liaison 
 
 ## Intégrer l'atelier dans un site (iframe)
 
-1. Lancer `npm run build`, puis mettre en ligne le **contenu du dossier `site/`** (un seul fichier, `index.html`, copie de `dist/ia-arduino.html`) dans un sous-dossier de l'hébergement (OVH : `www/atelier-blocs/`), sur une adresse **https** (hébergement du collège, GitHub Pages, serveur ÉLÉA…). Le fichier est autonome : une seule page, rien d'autre à héberger.
+1. Lancer `npm run build`, puis mettre en ligne le **contenu du dossier `site/`** (`index.html`, copie de `dist/ia-arduino.html`, et si tu veux la page sans IA `arduino.html`) dans un sous-dossier de l'hébergement (OVH : `www/atelier-blocs/`), sur une adresse **https** (hébergement du collège, GitHub Pages, serveur ÉLÉA…). Chaque page est autonome : rien d'autre à héberger.
 2. Dans la page du site, ajouter la balise suivante (exemple complet : `exemples/integration-iframe.html`) :
 
 ```html
@@ -78,16 +87,16 @@ Le nom d'un exercice ne contient que des lettres minuscules, des chiffres et des
 Au lieu de télécharger puis d'envoyer chaque fichier, l'outil peut écrire dans `exercices/` tout seul, grâce au petit programme `api.php` (PHP 8, hébergement OVH).
 
 **Installation (une seule fois, d'abord dans un dossier de test sur OVH)**
-1. `npm run build` : prépare le dossier `site/` (`index.html`, `api.php`, `.htaccess`).
+1. `npm run build` : prépare le dossier `site/` (`index.html`, `arduino.html`, `api.php`, `.htaccess`).
 2. `npm run mot-de-passe` : tu tapes ton mot de passe enseignant (10 caractères minimum, masqué) ; le fichier `site/config.php` est créé (mot de passe **haché**). Il faut PHP sur le PC (voir plus bas).
-3. Envoie par FTP, dans le même dossier du site, **ces 4 fichiers** : `index.html`, `api.php`, `.htaccess` et `config.php`. Le dossier `exercices/` est créé automatiquement.
+3. Envoie par FTP, dans le même dossier du site, **ces 5 fichiers** : `index.html`, `arduino.html`, `api.php`, `.htaccess` et `config.php`. Le dossier `exercices/` est créé automatiquement.
 4. Ouvre l'outil en https, clique sur **« Mes exercices »**, connecte-toi, puis **« Enregistrer l'exercice actuel… »** → **« Enregistrer sur mon site »**.
 
 **Ensuite, depuis n'importe quel PC :** ouvre l'outil sur ton site, « Mes exercices », mot de passe : liste, ouvrir, dupliquer, supprimer, copier la balise iframe. Les élèves lisent directement `exercices/nom.json` (sans mot de passe, sans PHP).
 
 **Sécurité** : https obligatoire ; mot de passe haché dans `config.php` (jamais sur GitHub) ; 5 essais ratés = blocage 15 minutes ; noms de fichiers limités à `[a-z0-9-]` ; taille limitée ; aucun PHP exécutable dans `exercices/` ; les 5 dernières versions de chaque exercice sont gardées (`donnees/versions/`) et les suppressions vont dans `donnees/corbeille/` ; si l'exercice a été modifié depuis un autre PC, l'outil te prévient avant d'écraser.
 
-**Mises à jour de l'outil** : renvoie `index.html` (et `api.php` s'il a changé). Ne touche jamais à `config.php` ni à `exercices/`.
+**Mises à jour de l'outil** : renvoie `index.html`, `arduino.html` (et `api.php` s'il a changé). Ne touche jamais à `config.php` ni à `exercices/`.
 
 **PHP sur le PC (pour `npm run mot-de-passe` et les tests de `api.php`)** : télécharge « PHP 8.3 x64 Non Thread Safe » (zip) sur windows.php.net, décompresse-le dans `outils/php/` (ce dossier est ignoré par git), ou indique son chemin avec la variable `PHP_PATH`. Sans PHP, `npm test` saute simplement les tests de `api.php`.
 
@@ -127,7 +136,7 @@ Prérequis : Node.js 20+.
 
 ```bash
 npm install          # bibliothèques (Blockly, TensorFlow.js, Teachable Machine, JSZip) et Playwright
-npm run build        # écrit dist/ia-arduino.html (page unique, bibliothèques incluses)
+npm run build        # écrit dist/ia-arduino.html et dist/arduino.html (bibliothèques incluses)
 npm test             # construit puis lance les tests automatisés
 npm run firmware     # recompile le programme Arduino (nécessite arduino-cli, voir scripts/compile-firmware.mjs)
 ```
@@ -162,7 +171,7 @@ firmware/ia_arduino_recepteur/      programme Arduino (.ino) : récepteur de com
 firmware/ia_arduino_recepteur.hex   version compilée (Uno), embarquée dans la page pour le bouton « Téléverser »
 src/plateforme.js                   boutons de la plateforme des profs (inactif sans sginfo-adapter.js)
 plateforme.json                     description de l'outil pour la plateforme (version, fichiers, exports)
-build.mjs                           assemble tout dans dist/ia-arduino.html et dist/plateforme.html
+build.mjs                           assemble tout dans dist/ia-arduino.html, dist/arduino.html et dist/plateforme.html
 tests/                              tests automatisés (blocs, simulation, téléversement avec fausse carte, firmware)
 CLAUDE.md                           notes pour les futures sessions de développement avec Claude Code
 ```

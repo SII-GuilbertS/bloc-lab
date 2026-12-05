@@ -46,7 +46,7 @@
   const blocsActuels = () => Blockly.serialization.workspaces.save(ws);
   // Le modèle à enregistrer : le dernier chargé par un lien depuis l'ouverture, sinon celui de l'exercice.
   const modeleActuel = () => (!state.modeleFichiers && state.modeleUrl) || courant.modeleUrl;
-  const signature = () => JSON.stringify([blocsActuels(), modeleActuel()]);
+  const signature = () => JSON.stringify([blocsActuels(), modeleActuel(), state.mode]);
   const modifieDepuis = () => !!courant.id && courant.repere !== signature();
   function noterRepere() {
     state.modeleUrl = '';
@@ -105,14 +105,15 @@
 
   /* ---------- Enregistrer ---------- */
   function fabriquerDonnees(infos) {
-    return {
+    const sans = app.sansIa();
+    return Object.assign(sans ? { mode: 'arduino' } : {}, {
       format: 'bloc-lab-exercice', version: 1, titre: infos.titre, consigne: infos.consigne,
-      modele: infos.modeleUrl ? { url: infos.modeleUrl } : null, classes: state.connues.slice(),
+      modele: !sans && infos.modeleUrl ? { url: infos.modeleUrl } : null, classes: sans ? [] : state.connues.slice(),
       blocs: blocsActuels(),
       // La plateforme publie ces données sans rien ajouter : une date neuve à chaque enregistrement
       // fait recharger le programme de départ chez les élèves.
       modifie: new Date().toISOString()
-    };
+    });
   }
   const profondeur = (v) => (v && typeof v === 'object' ? 1 + Object.values(v).reduce((m, x) => Math.max(m, profondeur(x)), 0) : 0);
 
@@ -155,12 +156,14 @@
     const titre = champ('Titre', el('input', { type: 'text', id: 'pfTitre', maxlength: String(TITRE_MAX) }));
     const consigne = champ('Consigne pour les élèves', el('textarea', { id: 'pfConsigne', rows: '4', maxlength: '1500' }));
     const modele = champ('Lien du modèle Teachable Machine (facultatif)', el('input', { type: 'text', id: 'pfModele', placeholder: 'https://teachablemachine.withgoogle.com/models/XXXXXXX/' }));
+    modele.parentNode.className = 'champ-ia';
     titre.value = courant.titre;
     consigne.value = courant.consigne;
     modele.value = modeleActuel();
-    if (state.modeleFichiers) f.appendChild(el('p', { class: 'aide', id: 'pfAvisFichiers' }, "Le modèle que tu as chargé depuis des fichiers ne sera pas enregistré. Pour que les élèves l'aient, colle son lien."));
+    const sansIa = app.sansIa();
+    if (!sansIa && state.modeleFichiers) f.appendChild(el('p', { class: 'aide', id: 'pfAvisFichiers' }, "Le modèle que tu as chargé depuis des fichiers ne sera pas enregistré. Pour que les élèves l'aient, colle son lien."));
     let sans = null;
-    if (courant.dossier) {
+    if (!sansIa && courant.dossier) {
       f.appendChild(el('p', { class: 'aide' }, MESSAGE_DOSSIER));
       const l = el('label', { class: 'pfCase' });
       sans = el('input', { type: 'checkbox', id: 'pfSansModele' });
@@ -174,7 +177,7 @@
     f.addEventListener('submit', (ev) => {
       ev.preventDefault();
       const t = titre.value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
-      let url = modele.value.trim();
+      let url = sansIa ? '' : modele.value.trim();
       if (!t) { erreur.textContent = 'Donne un titre à ton exercice.'; titre.focus(); return; }
       if (url && !/^https:\/\/[^\s"<>]+$/.test(url)) { erreur.textContent = 'Le lien du modèle doit commencer par https://'; modele.focus(); return; }
       if (url && !url.endsWith('/')) url += '/';
@@ -260,8 +263,9 @@
     if (!app.exerciceValide(ex)) { dire("Cet exercice n'est pas lisible par BlockLab.", 'erreur'); return false; }
     if (state.running) app.arreter();
     const avant = { classes: state.connues.slice(), blocs: blocsActuels() };
-    try { app.chargerDonnees({ classes: ex.classes || [], blocs: ex.blocs }); }
-    catch (e) { app.chargerDonnees(avant); dire("Cet exercice n'a pas pu être ouvert : " + e.message, 'erreur'); return false; }
+    const modeAvant = state.mode;
+    try { app.appliquerMode(ex.mode); app.chargerDonnees({ classes: ex.classes || [], blocs: ex.blocs }); }
+    catch (e) { app.appliquerMode(modeAvant); app.chargerDonnees(avant); dire("Cet exercice n'a pas pu être ouvert : " + e.message, 'erreur'); return false; }
     const url = (ex.modele && ex.modele.url) || '';
     Object.assign(courant, { id: p.id, modifie: p.modifie, titre: p.titre, consigne: ex.consigne || '', modeleUrl: url, dossier: !!(ex.modele && ex.modele.dossier) });
     state.modeleFichiers = false;
