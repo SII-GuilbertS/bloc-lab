@@ -101,12 +101,12 @@ Depuis la version 1.3.0, l'outil n'écrit plus sur le site : pour enregistrer en
 
 ## Sur la plateforme des profs (https://app.ateliers-techno.fr)
 
-Sur la plateforme, chaque professeur a son compte. Les boutons du projet, en haut, sont alors les suivants (la consigne et le lien du modèle sont demandés à l'enregistrement).
+Sur la plateforme, chaque professeur a son compte. Les boutons du projet, en haut, sont alors les suivants (la consigne s'écrit dans « Pour les élèves (professeur) », à gauche ; le modèle donné aux élèves est celui chargé par son lien à l'étape 2).
 
 | Bouton | Ce qu'il fait |
 |---|---|
 | **Nom en haut à gauche** | renommer : sur un exercice déjà enregistré, seul le nom est enregistré, aussitôt. À côté : « ✓ Enregistré », « ● Modifications non enregistrées »… |
-| **Enregistrer** | nom, consigne, lien du modèle (facultatif), puis enregistrement sur ton compte. Les élèves voient aussitôt la nouvelle version. |
+| **Enregistrer** | enregistre aussitôt sur ton compte, sans fenêtre : nom, consigne, lien du modèle et blocs. Les élèves voient la nouvelle version. |
 | **Mes exercices** | ouvrir, dupliquer, supprimer (corbeille de 30 jours) |
 | **Partager ▾ → Publier (iframe)** | le lien pour les élèves et le code iframe (avec `allow="serial; camera; fullscreen"`) |
 | **Partager ▾ → Exporter en HTML** | une page autonome contenant l'exercice, à déposer où tu veux. C'est une copie : après une modification, refais l'export. |

@@ -1707,8 +1707,7 @@
   function projetAExporter() {
     if (state.infosProjet) {   // sur la plateforme des profs
       const infos = state.infosProjet();
-      return construireExercice({ id: infos.id, titre: state.titre, consigne: infos.consigne || '',
-        modeleUrl: (!state.modeleFichiers && state.modeleUrl) || infos.modeleUrl || '', depart: infos.depart });
+      return construireExercice({ titre: state.titre, consigne: state.consigne, modeleUrl: modeleDuProjet(), depart: infos.depart });
     }
     const e = state.exerciceEnEdition || (state.exerciceEnEdition = {});
     if (!ID_EXERCICE.test(e.id || '')) e.id = 'p-' + Math.random().toString(36).slice(2, 12);
@@ -1759,10 +1758,11 @@
     return texte.length + '-' + h;
   }
   function majEtatProjet() {
-    if (!autonome()) return;
+    if (document.body.classList.contains('mode-exercice')) return;
     const url = modeleDuProjet();
     $('modeleEleves').textContent = url ? 'Modèle donné aux élèves : ' + url : "Aucun modèle donné aux élèves. Pour en donner un, charge-le par son lien (étape 2).";
     $('btnRetirerModele').style.display = url ? '' : 'none';
+    if (!autonome()) return;   // sur la plateforme, l'état affiché est celui de plateforme.js
     if (!state.telecharge) etatNom('Brouillon gardé dans ce navigateur');
     else if (state.telecharge === empreinte()) etatNom('✓ Téléchargé', 'ok');
     else etatNom('● Modifié depuis le dernier téléchargement', 'attente');
@@ -2158,12 +2158,12 @@
   }
   recompiler();
   majPuceCarte();
-  if (autonome()) { majEtatProjet(); setInterval(majEtatProjet, 700); }
+  majEtatProjet(); setInterval(majEtatProjet, 700);
   journal(sansIa() ? 'Bienvenue ! Connecte la carte, assemble les blocs, puis clique sur Démarrer.'
     : 'Bienvenue ! Étape 1 : connecte la carte. Étape 2 : charge le modèle. Étape 3 : assemble les blocs, puis clique sur Démarrer.', 'info');
 
   // Accès pour les tests automatiques
   window.iaArduino = {
-    journal, appliquerMode, sansIa, exerciceValide, conseilIframe, dansIframe, migrer, activerModele, fabriquerId, state, ws, boite, chargerDonnees, compiler, texteCode, ai, out, demarrer, arreter, simuler, activerTest, insererExemple, insererExemple2,
+    journal, appliquerMode, sansIa, exerciceValide, conseilIframe, dansIframe, migrer, activerModele, fabriquerId, definirConsigne, modeleDuProjet, sauvegardeAuto, state, ws, boite, chargerDonnees, compiler, texteCode, ai, out, demarrer, arreter, simuler, activerTest, insererExemple, insererExemple2,
     definirTitre, nomParDefaut, etatNom, viderProjet, signatureDepart };
 })();

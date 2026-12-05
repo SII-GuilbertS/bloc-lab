@@ -20,7 +20,8 @@
   const TAILLE_MAX = 600000;                 // octets, limite de la plateforme
   const TITRE_MAX = 120;
   const MESSAGE_DOSSIER = "Le modèle de cet exercice est rangé dans un dossier : la plateforme ne garde aucun fichier. "
-    + "Colle le lien du modèle (https://…), ou coche « Enregistrer sans modèle ».";
+    + "Pour que les élèves l'aient, charge-le par son lien (étape 2).";
+  const MESSAGE_FICHIERS = "Le modèle chargé depuis des fichiers n'est pas enregistré : pour que les élèves l'aient, charge-le par son lien (étape 2).";
 
   const app = window.iaArduino;
   const { state, ws } = app;
@@ -29,9 +30,10 @@
   // L'exercice de la plateforme en cours : id et modifie (date de la plateforme) sont vides tant qu'il n'est pas enregistré.
   // « titre » est le nom enregistré (celui affiché à l'écran est state.titre) ; « depart » = { sig, date } du
   // programme de départ enregistré.
-  const courant = { id: null, modifie: null, titre: '', consigne: '', modeleUrl: '', dossier: false, repere: null, depart: null };
+  // La consigne et le modèle donné aux élèves sont ceux de la colonne de gauche (« Pour les élèves »).
+  const courant = { id: null, modifie: null, titre: '', repere: null, depart: null };
   let occupe = false;
-  let etatEnCours = false;   // un renommage est en route
+  let etatEnCours = '';   // texte affiché pendant un échange avec la plateforme
   let file = Promise.resolve();   // les échanges avec la plateforme passent l'un après l'autre
 
   /* ---------- Petits outils ---------- */
@@ -48,13 +50,12 @@
   }
   const echapper = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const blocsActuels = () => Blockly.serialization.workspaces.save(ws);
-  // Le modèle à enregistrer : le dernier chargé par un lien depuis l'ouverture, sinon celui de l'exercice.
-  const modeleActuel = () => (!state.modeleFichiers && state.modeleUrl) || courant.modeleUrl;
-  const signature = () => JSON.stringify([blocsActuels(), modeleActuel(), state.mode]);
+  const signature = (modele = app.modeleDuProjet()) => JSON.stringify([blocsActuels(), modele, state.mode, state.consigne.trim()]);
   const modifieDepuis = () => !!courant.id && courant.repere !== signature();
-  function noterRepere() {
+  // Le modèle de l'exercice enregistré ou ouvert : il reste celui du projet tant qu'aucun autre lien n'est chargé.
+  function noterModele(url, dossier) {
+    state.exerciceEnEdition = Object.assign({}, state.exerciceEnEdition, { modeleUrl: url, dossier: dossier });
     state.modeleUrl = '';
-    courant.repere = signature();
   }
   function adresseExercice(id) {
     const u = new URL(location.href);
@@ -63,7 +64,7 @@
     state.cleSauvegarde = id ? 'ia-arduino-plateforme-' + id : 'ia-arduino-programme';
   }
   function detacher() {
-    Object.assign(courant, { id: null, modifie: null, titre: '', consigne: '', modeleUrl: '', dossier: false, repere: null, depart: null });
+    Object.assign(courant, { id: null, modifie: null, titre: '', repere: null, depart: null });
     adresseExercice(null);
     majEtat();
   }
@@ -127,6 +128,13 @@
 
   async function envoyer(infos, ecraser) {
     const sig = app.signatureDepart();
+    const repere = signature(infos.modeleUrl);   // l'état envoyé, même si l'on continue à travailler pendant l'envoi
+    const premier = !courant.id;
+    let avis = '';
+    if (!app.sansIa()) {
+      if (state.modeleFichiers) avis = MESSAGE_FICHIERS;
+      else if (!infos.modeleUrl && state.exerciceEnEdition && state.exerciceEnEdition.dossier) avis = MESSAGE_DOSSIER;
+    }
     const donnees = fabriquerDonnees(infos, sig);
     if (new TextEncoder().encode(JSON.stringify(donnees)).length > TAILLE_MAX) {
       dire('Cet exercice est trop gros pour la plateforme (600 Ko au maximum).', 'erreur');
@@ -148,13 +156,30 @@
       }
       return echec(e);
     }
-    Object.assign(courant, { id: r.id, modifie: r.modifie, titre: infos.titre, consigne: infos.consigne, modeleUrl: infos.modeleUrl, dossier: false,
-      depart: { sig: sig, date: donnees.modifie } });
-    noterRepere();
+    Object.assign(courant, { id: r.id, modifie: r.modifie, titre: infos.titre, repere: repere, depart: { sig: sig, date: donnees.modifie } });
+    noterModele(infos.modeleUrl, false);
     adresseExercice(r.id);
+    app.sauvegardeAuto();
     majEtat();
-    dire('Enregistré sur ton espace : « ' + infos.titre + ' ».' + (r.publie ? '' : " Attention : il n'est pas encore publié pour les élèves, réessaie dans un moment."), r.publie ? 'info' : 'erreur');
+    let texte = 'Enregistré sur ton espace : « ' + infos.titre + ' ».';
+    if (!r.publie) texte += " Attention : il n'est pas encore publié pour les élèves, réessaie dans un moment.";
+    if (avis) texte += ' ' + avis;
+    else if (premier && !infos.consigne) texte += ' La consigne des élèves s\'écrit à gauche, dans « Pour les élèves (professeur) ».';
+    dire(texte, r.publie && !avis ? 'info' : 'erreur');
     return true;
+  }
+
+  // « Enregistrer » : tout de suite, tel quel (nom affiché en haut, consigne et modèle de la colonne de gauche).
+  async function enregistrer() {
+    let url = app.sansIa() ? '' : app.modeleDuProjet().trim();
+    if (url && !/^https:\/\/[^\s"<>]+$/.test(url)) {
+      dire("Rien n'a été enregistré : le lien du modèle doit commencer par https://. Charge-le avec un lien https, ou clique sur « Ne pas donner ce modèle » (colonne de gauche).", 'erreur');
+      return false;
+    }
+    if (url && !url.endsWith('/')) url += '/';
+    etatEnCours = 'Enregistrement…'; majEtat();
+    try { return await envoyer({ titre: state.titre, consigne: state.consigne.trim(), modeleUrl: url }); }
+    finally { etatEnCours = ''; majEtat(); }
   }
 
   /* ---------- Renommer ---------- */
@@ -162,7 +187,7 @@
   // Le programme à l'écran n'est pas envoyé et la date vue par les élèves ne bouge pas.
   async function renommer(id, titre) {
     if (courant.id !== id || courant.titre === titre) return true;
-    etatEnCours = true; majEtat();
+    etatEnCours = 'Enregistrement du nom…'; majEtat();
     try {
       const p = await sgi.ouvrir(id);
       const donnees = Object.assign({}, p.donnees, { titre: titre });
@@ -174,68 +199,23 @@
       if (courant.modifie === p.modifie) courant.modifie = r.modifie;
       dire('Nom enregistré : « ' + titre + ' ».' + (r.publie ? '' : " Attention : il n'est pas encore publié pour les élèves."), r.publie ? 'info' : 'erreur');
       return true;
-    } finally { etatEnCours = false; majEtat(); }
+    } finally { etatEnCours = ''; majEtat(); }
   }
   state.surRenommage = () => {
     const id = courant.id, titre = state.titre;
     majEtat();
     if (id && courant.titre !== titre) enFile(() => renommer(id, titre)).then(majEtat);
   };
-  state.infosProjet = () => ({ consigne: courant.consigne, modeleUrl: courant.modeleUrl, depart: courant.depart });
-
-  // La fenêtre « nom, consigne, modèle » ; « apres » est lancé une fois l'exercice enregistré.
-  function ouvrirEnregistrement(apres) {
-    dire('');
-    const d = fenetre('pfDlgEnregistrer', 'Enregistrer sur mon espace');
-    const f = el('form', { id: 'pfForm', novalidate: '' });
-    const champ = (texte, e) => { const l = el('label', {}, texte); l.appendChild(e); f.appendChild(l); return e; };
-    const titre = champ('Nom', el('input', { type: 'text', id: 'pfTitre', maxlength: String(TITRE_MAX) }));
-    const consigne = champ('Consigne pour les élèves', el('textarea', { id: 'pfConsigne', rows: '4', maxlength: '1500' }));
-    const modele = champ('Lien du modèle Teachable Machine (facultatif)', el('input', { type: 'text', id: 'pfModele', placeholder: 'https://teachablemachine.withgoogle.com/models/XXXXXXX/' }));
-    modele.parentNode.className = 'champ-ia';
-    titre.value = state.titre;
-    consigne.value = courant.consigne;
-    modele.value = modeleActuel();
-    const sansIa = app.sansIa();
-    if (!sansIa && state.modeleFichiers) f.appendChild(el('p', { class: 'aide', id: 'pfAvisFichiers' }, "Le modèle que tu as chargé depuis des fichiers ne sera pas enregistré. Pour que les élèves l'aient, colle son lien."));
-    let sans = null;
-    if (!sansIa && courant.dossier) {
-      f.appendChild(el('p', { class: 'aide' }, MESSAGE_DOSSIER));
-      const l = el('label', { class: 'pfCase' });
-      sans = el('input', { type: 'checkbox', id: 'pfSansModele' });
-      l.append(sans, document.createTextNode(' Enregistrer sans modèle'));
-      f.appendChild(l);
-    }
-    const erreur = el('p', { class: 'aide pfErreur', id: 'pfErreur' });
-    const bas = el('div', { class: 'ligne', style: 'margin-top:10px' });
-    bas.append(el('button', { type: 'submit', class: 'principal' }, 'Enregistrer'), bouton('Annuler', () => fermer('pfDlgEnregistrer')));
-    f.append(erreur, bas);
-    f.addEventListener('submit', (ev) => {
-      ev.preventDefault();
-      const t = titre.value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
-      let url = sansIa ? '' : modele.value.trim();
-      if (!t) { erreur.textContent = 'Donne un nom à ton exercice.'; titre.focus(); return; }
-      if (url && !/^https:\/\/[^\s"<>]+$/.test(url)) { erreur.textContent = 'Le lien du modèle doit commencer par https://'; modele.focus(); return; }
-      if (url && !url.endsWith('/')) url += '/';
-      if (sans && !sans.checked && !url) { erreur.textContent = MESSAGE_DOSSIER; return; }
-      if (sans && sans.checked) url = '';
-      fermer('pfDlgEnregistrer');
-      app.definirTitre(t);
-      seul(async () => { const ok = await envoyer({ titre: t, consigne: consigne.value.trim(), modeleUrl: url }); if (ok && apres) await apres(); return ok; });
-    });
-    d.appendChild(f);
-    montrer(d);
-    titre.focus();
-    if (!courant.id) titre.select();   // premier enregistrement : le nom se remplace en tapant
-  }
+  state.infosProjet = () => ({ depart: courant.depart });
 
   // Publier et exporter portent sur la version enregistrée : on enregistre d'abord si besoin.
   function surVersionEnregistree(action) {
-    if (!courant.id) { ouvrirEnregistrement(action); return; }
+    dire('');
     seul(async () => {
-      if (modifieDepuis() || courant.titre !== state.titre) {
+      if (!courant.id) { if (!(await enregistrer())) return false; }
+      else if (modifieDepuis() || courant.titre !== state.titre) {
         if (!confirm("Ton exercice a changé depuis le dernier enregistrement.\n\nL'enregistrer maintenant (les élèves verront la nouvelle version), puis continuer ?")) return false;
-        if (!(await envoyer({ titre: state.titre, consigne: courant.consigne, modeleUrl: modeleActuel() }))) return false;
+        if (!(await enregistrer())) return false;
       }
       return action();
     });
@@ -306,18 +286,22 @@
     catch (e) { app.appliquerMode(modeAvant); app.chargerDonnees(avant); dire("Cet exercice n'a pas pu être ouvert : " + e.message, 'erreur'); return false; }
     const url = (ex.modele && ex.modele.url) || '';
     app.definirTitre(p.titre);
-    Object.assign(courant, { id: p.id, modifie: p.modifie, titre: p.titre, consigne: ex.consigne || '', modeleUrl: url, dossier: !!(ex.modele && ex.modele.dossier),
-      depart: ex.modifie ? { sig: app.signatureDepart(), date: ex.modifie } : null });
+    app.definirConsigne(ex.consigne);
     state.modeleFichiers = false;
     $('modelUrl').value = url;
-    noterRepere();
+    const dossier = !!(ex.modele && ex.modele.dossier);
+    noterModele(url, dossier);
+    Object.assign(courant, { id: p.id, modifie: p.modifie, titre: p.titre,
+      depart: ex.modifie ? { sig: app.signatureDepart(), date: ex.modifie } : null });
+    courant.repere = signature();
     adresseExercice(p.id);
+    app.sauvegardeAuto();
     majEtat();
-    dire('Ouvert depuis ton espace : « ' + p.titre + ' ».' + (url ? ' Pour tester avec la webcam, clique sur « Charger le modèle » (étape 2).' : '') + (courant.dossier ? ' ' + MESSAGE_DOSSIER : ''), courant.dossier ? 'erreur' : 'info');
+    dire('Ouvert depuis ton espace : « ' + p.titre + ' ».' + (url ? ' Pour tester avec la webcam, clique sur « Charger le modèle » (étape 2).' : '') + (dossier ? ' ' + MESSAGE_DOSSIER : ''), dossier ? 'erreur' : 'info');
     return true;
   }
   function peutRemplacer() {
-    const aPerdre = courant.id ? modifieDepuis() || courant.titre !== state.titre : ws.getAllBlocks(false).length > 0;
+    const aPerdre = courant.id ? modifieDepuis() || courant.titre !== state.titre : ws.getAllBlocks(false).length > 0 || !!state.consigne.trim();
     return !aPerdre || confirm("Le programme à l'écran n'est pas enregistré sur ton espace : il sera remplacé. Continuer ?");
   }
   async function ouvrirExercice(id) {
@@ -378,6 +362,7 @@
 
   /* ---------- Boutons de la barre d'outils ---------- */
   document.body.classList.add('plateforme');
+  $('carteEleves').open = true;
   const barre = document.querySelector('.barre-outils');
   const actions = $('actionsProjet');
   function menu(id, texte, nom, boutons) {
@@ -396,7 +381,7 @@
   [
     bouton('Nouveau', nouveau, { id: 'pfNouveau' }),
     bouton('Mes exercices', () => { dire(''); seul(afficherListe); }, { id: 'pfListeBouton' }),
-    bouton('Enregistrer', () => ouvrirEnregistrement(), { id: 'pfEnregistrer', class: 'principal' }),
+    bouton('Enregistrer', () => { dire(''); seul(enregistrer); }, { id: 'pfEnregistrer', class: 'principal' }),
     menu('pfPartager', 'Partager ▾', 'Partager', [
       bouton('Publier (iframe)', () => surVersionEnregistree(publier), { id: 'pfPublier' }),
       bouton('Exporter en HTML', () => surVersionEnregistree(exporterHtml), { id: 'pfExporter' })
@@ -407,7 +392,7 @@
 
   // L'état affiché à côté du nom.
   function majEtat() {
-    if (etatEnCours) app.etatNom('Enregistrement du nom…');
+    if (etatEnCours) app.etatNom(etatEnCours);
     else if (!courant.id) app.etatNom('● Pas encore enregistré', 'attente');
     else if (courant.titre !== state.titre) app.etatNom('● Nom non enregistré', 'attente');
     else if (modifieDepuis()) app.etatNom('● Modifications non enregistrées', 'attente');
@@ -419,11 +404,9 @@
   // « Ouvrir… » un fichier d'exercice : c'est un nouvel exercice, il ne doit pas écraser celui qui était ouvert.
   state.surOuvertureFichier = (ex) => {
     detacher();
-    Object.assign(courant, { consigne: ex.consigne || '', modeleUrl: (ex.modele && ex.modele.url) || '', dossier: !!(ex.modele && ex.modele.dossier) });
-    state.modeleUrl = '';
     state.modeleFichiers = false;
-    majEtat();
-    dire('Exercice ouvert depuis un fichier : « ' + ex.titre + ' ». Clique sur « Enregistrer » pour le garder.' + (courant.dossier ? ' ' + MESSAGE_DOSSIER : ''), courant.dossier ? 'erreur' : 'info');
+    const dossier = !!(ex.modele && ex.modele.dossier);
+    dire('Exercice ouvert depuis un fichier : « ' + ex.titre + ' ». Clique sur « Enregistrer » pour le garder.' + (dossier ? ' ' + MESSAGE_DOSSIER : ''), dossier ? 'erreur' : 'info');
   };
 
   window.addEventListener('beforeunload', (e) => { if (modifieDepuis() || (courant.id && courant.titre !== state.titre)) { e.preventDefault(); e.returnValue = ''; } });
