@@ -202,6 +202,7 @@ if ($action === 'enregistrer') {
         'blocs' => $ex['blocs'],
         'modifie' => '',
     ];
+    if (($ex['mode'] ?? null) === 'arduino') $propre['mode'] = 'arduino';   // « Arduino seul » (sans IA)
     if (strlen((string) json_encode($propre)) > TAILLE_MAX) erreur(413, 'Exercice trop gros.');
 
     protegerDossiers($dossierExercices, $dossierDonnees);

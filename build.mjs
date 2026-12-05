@@ -22,18 +22,34 @@ const bibliotheques = {
 
 const hex = lire('./firmware/ia_arduino_recepteur.hex').replace(/`/g, '');
 
-let page = lire('./src/index.html');
-page = remplacer(page, '/*__STYLE__*/', lire('./src/style.css'));
-for (const [marque, fichier] of Object.entries(bibliotheques)) {
-  page = remplacer(page, marque, echapperScript(lire(fichier)));
-}
-page = remplacer(page, '/*__APP__*/', echapperScript(remplacer(lire('./src/app.js'), '__HEX__', hex)));
+// Bibliothèques de l'IA : absentes de la page légère « Arduino seul ».
+const MARQUES_IA = ['/*__TF__*/', '/*__ZIP__*/', '/*__TM__*/'];
 const { version } = JSON.parse(lire('./plateforme.json'));
-page = remplacer(page, '/*__PLATEFORME__*/', echapperScript(remplacer(lire('./src/plateforme.js'), '__VERSION__', version)));
+
+function assembler(sansIa) {
+  let p = lire('./src/index.html');
+  if (sansIa) {
+    p = remplacer(p, '<body>', '<body data-sans-ia>');
+    p = remplacer(p, '<title>IA + Arduino — pilotage par webcam</title>', '<title>Arduino par blocs</title>');
+  }
+  p = remplacer(p, '/*__STYLE__*/', lire('./src/style.css'));
+  for (const [marque, fichier] of Object.entries(bibliotheques)) {
+    p = remplacer(p, marque, sansIa && MARQUES_IA.includes(marque) ? '' : echapperScript(lire(fichier)));
+  }
+  p = remplacer(p, '/*__APP__*/', echapperScript(remplacer(lire('./src/app.js'), '__HEX__', hex)));
+  // La page légère n'est pas envoyée à la plateforme des profs : elle n'en contient pas les boutons.
+  return remplacer(p, '/*__PLATEFORME__*/', sansIa ? '' : echapperScript(remplacer(lire('./src/plateforme.js'), '__VERSION__', version)));
+}
+
+const page = assembler(false);
+const legere = assembler(true);
 
 mkdirSync(new URL('./dist/', import.meta.url), { recursive: true });
 writeFileSync(new URL('./dist/ia-arduino.html', import.meta.url), page);
 console.log('dist/ia-arduino.html écrit (' + Math.round(page.length / 1024) + ' Ko)');
+
+writeFileSync(new URL('./dist/arduino.html', import.meta.url), legere);
+console.log('dist/arduino.html écrit (Arduino seul, sans IA : ' + Math.round(legere.length / 1024) + ' Ko)');
 
 // Éditeur pour la plateforme des profs : la même page, qui charge en plus l'adaptateur de la plateforme.
 // dist/ia-arduino.html reste sans adaptateur : usage hors ligne, site personnel et page élève du lecteur.
@@ -47,6 +63,9 @@ console.log('dist/plateforme.html écrit (éditeur pour la plateforme des profs,
 mkdirSync(new URL('./site/', import.meta.url), { recursive: true });
 writeFileSync(new URL('./site/index.html', import.meta.url), page);
 console.log('site/index.html écrit (copie à envoyer sur l\'hébergement)');
+
+writeFileSync(new URL('./site/arduino.html', import.meta.url), legere);
+console.log('site/arduino.html écrit (page « Arduino seul », à envoyer à côté de index.html)');
 
 // Programme d'enregistrement des exercices (PHP) : à envoyer à côté de index.html.
 for (const f of ['api.php', '.htaccess']) copyFileSync(new URL('./serveur/' + f, import.meta.url), new URL('./site/' + f, import.meta.url));

@@ -1,6 +1,6 @@
 {
   "name": "bloc-lab",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Programmer une carte Arduino par blocs, avec la webcam et Teachable Machine — une seule page web en français.",
   "type": "module",

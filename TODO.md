@@ -1,5 +1,10 @@
 # À faire
 
+## Autres contenus (décembre 2026)
+- [x] Lot 1 : mode « Arduino seul » (page `arduino.html` + liste « Mode »). À essayer avec la vraie carte, puis à mettre en ligne (OVH, plateforme 1.1.0).
+- [ ] Lot 2 : sprites comme dans Scratch (d'abord un seul sprite, puis plusieurs et une bibliothèque).
+- [ ] Lot 3 : sprites reliés à l'Arduino. Sens de « 2 modes » à confirmer.
+
 ## Plateforme des profs (app.ateliers-techno.fr)
 - [x] Boutons « Enregistrer sur mon espace », « Mes exercices », « Publier (iframe) », « Exporter en HTML » ; `plateforme.json` (1.0.0) ; tests avec une fausse plateforme.
 - [ ] **Côté plateforme** : relever la limite d'imbrication (`Stockage::PROFONDEUR_MAX` = 80 : refus vers 38 blocs empilés).
