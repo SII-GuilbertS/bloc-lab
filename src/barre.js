@@ -2,8 +2,7 @@
  * Barre commune des outils de la plateforme des profs : « ← Mes travaux · outil · nom · état · Enregistrer · Partager · ⋯ ».
  * Ce que le prof voit est fixé par plateforme-profs/BARRE.md (toute évolution s'y écrit d'abord).
  *
- * Repris d'Atelier Réseau 2.3.1 (src/barre.js) ; deux différences, à reporter là-bas : nouveau() peut répondre true
- * (vidé sans recharger la page) et le titre « Propre à <outil> » n'apparaît que si l'outil a des entrées.
+ * Fichier identique à celui d'Atelier Réseau (src/barre.js) : toute modification se fait dans les deux dépôts.
  *
  * Ce fichier ne connaît AUCUN outil : tout ce qui est propre à l'outil passe par l'objet « outil » décrit plus bas.
  * Le seul lien avec la plateforme est window.SGINFO (sginfo-adapter.js). Un autre dépôt peut le reprendre tel quel.
