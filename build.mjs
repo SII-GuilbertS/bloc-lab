@@ -1,5 +1,5 @@
 // Assemble la page unique dist/ia-arduino.html :
-//   src/index.html + src/style.css + src/app.js + bibliothèques (node_modules) + firmware (.hex).
+//   src/index.html + src/style.css + programme (morceaux de src/) + bibliothèques (node_modules) + firmware (.hex).
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 
 const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), 'utf8');
@@ -26,6 +26,53 @@ const hex = lire('./firmware/ia_arduino_recepteur.hex').replace(/`/g, '');
 const MARQUES_IA = ['/*__TF__*/', '/*__ZIP__*/', '/*__TM__*/'];
 const { version } = JSON.parse(lire('./plateforme.json'));
 
+// Le programme de la page, découpé par rôle. Les morceaux sont recollés DANS CET ORDRE à l'intérieur d'une
+// seule fonction : ils partagent les mêmes variables, et certains doivent être définis avant d'autres.
+// « etat.js » reste en tête (il photographie la page avant toute modification), « demarrage.js » en dernier.
+const MORCEAUX = [
+  'etat.js',
+  'page/journal.js',
+  'blocs/base.js',
+  'cartes/arduino-uno/broches.js',
+  'blocs/definitions-controle.js',
+  'blocs/definitions-messages.js',
+  'blocs/definitions-texte-listes.js',
+  'blocs/definitions-son.js',
+  'blocs/definitions-ia.js',
+  'blocs/definitions-arduino.js',
+  'blocs/generation.js',
+  'blocs/boite-a-outils.js',
+  'blocs/apparence.js',
+  'blocs/espace.js',
+  'blocs/listes-deroulantes.js',
+  'programme/sorties.js',
+  'communication/usb.js',
+  'cartes/arduino-uno/televersement.js',
+  'communication/usb-deconnexion.js',
+  'ia/classes.js',
+  'ia/webcam.js',
+  'ia/modele.js',
+  'programme/compilation.js',
+  'programme/execution.js',
+  'projet/exemples.js',
+  'projet/export.js',
+  'projet/etat-projet.js',
+  'projet/nom.js',
+  'projet/nouveau.js',
+  'page/menus.js',
+  'projet/brouillon.js',
+  'page/boutons.js',
+  'page/panneau.js',
+  'page/mode.js',
+  'projet/exercice.js',
+  'demarrage.js'
+];
+function programme() {
+  const morceaux = MORCEAUX.map((f) => lire('./src/' + f));
+  const nl = morceaux[0].includes('\r\n') ? '\r\n' : '\n';
+  return '(function () {' + nl + "  'use strict';" + nl + nl + morceaux.join('') + '})();' + nl;
+}
+
 // « plateforme » : la barre commune et son branchement, seulement dans l'éditeur de la plateforme des profs.
 // La page élève et les pages hors ligne n'en contiennent rien.
 function scriptsPlateforme() {
@@ -43,7 +90,7 @@ function assembler(sansIa, plateforme) {
   for (const [marque, fichier] of Object.entries(bibliotheques)) {
     p = remplacer(p, marque, sansIa && MARQUES_IA.includes(marque) ? '' : echapperScript(lire(fichier)));
   }
-  p = remplacer(p, '/*__APP__*/', echapperScript(remplacer(lire('./src/app.js'), '__HEX__', hex)));
+  p = remplacer(p, '/*__APP__*/', echapperScript(remplacer(programme(), '__HEX__', hex)));
   return remplacer(p, '/*__PLATEFORME__*/', plateforme ? scriptsPlateforme() : '');
 }
 

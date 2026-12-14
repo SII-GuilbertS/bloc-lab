@@ -171,7 +171,15 @@ Les fins de ligne sont gérées par `.gitattributes` (le fichier `.hex` reste en
 ### Organisation
 
 ```
-src/index.html, style.css, app.js   la page (HTML, styles, logique : blocs, webcam, port série, téléversement)
+src/index.html, style.css           la page (HTML, styles)
+src/blocs/                          les blocs : définitions, code produit, boîte à outils, apparence
+src/programme/                      compilation et exécution du programme
+src/cartes/arduino-uno/             broches et téléversement de la carte
+src/communication/                  liaison USB
+src/ia/                             webcam, modèle Teachable Machine, classes
+src/projet/                         nom, brouillon, nouveau projet, exercices, exports
+src/page/                           journal, boutons, menus, panneau, mode
+src/etat.js, src/demarrage.js       données partagées, lancement de la page
 firmware/ia_arduino_recepteur/      programme Arduino (.ino) : récepteur de commandes série
 firmware/ia_arduino_recepteur.hex   version compilée (Uno), embarquée dans la page pour le bouton « Téléverser »
 src/barre.js                        barre commune des outils de la plateforme (reprise d'Atelier Réseau)
