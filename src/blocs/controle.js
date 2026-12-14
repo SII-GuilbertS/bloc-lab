@@ -1,28 +1,4 @@
-  Blockly.Blocks['evt_start'] = {
-    init: function () {
-      this.appendDummyInput().appendField('quand le programme démarre');
-      this.setNextStatement(true);
-      this.setStyle('ev_blocks');
-      this.setTooltip("Les blocs placés dessous sont exécutés une seule fois quand tu cliques sur Démarrer. Tu peux y mettre un bloc « répéter indéfiniment ».");
-    }
-  };
-  // Ancien bloc « à chaque image de la webcam » : plus proposé, mais les anciens programmes l'utilisent encore.
-  Blockly.Blocks['ia_hat'] = {
-    init: function () {
-      this.appendDummyInput().appendField('à chaque image de la webcam');
-      this.appendStatementInput('DO');
-      this.setStyle('ev_blocks');
-      this.setTooltip("Tout ce qui est dans ce bloc est exécuté à chaque fois que l'IA analyse une image.");
-    }
-  };
-  Blockly.Blocks['ia_start'] = {
-    init: function () {
-      this.appendDummyInput().appendField('au démarrage');
-      this.appendStatementInput('DO');
-      this.setStyle('ev_blocks');
-      this.setTooltip("Ce qui est dans ce bloc est exécuté une seule fois quand tu cliques sur Démarrer. Tu peux y mettre un bloc « répéter pour toujours ».");
-    }
-  };
+  /* ---------- Contrôle : conditions, boucles, attentes, arrêt, chronomètre ---------- */
   /* Blocs de contrôle à nous : l'étiquette est toujours AVANT le trou (jamais dans le bras du « C »),
      ce qui garde le retrait des blocs intérieurs petit. */
   Blockly.Blocks['ctrl_si'] = {
@@ -115,3 +91,67 @@
       this.setTooltip("« tout » arrête le programme ; « ce script » arrête seulement la pile de blocs où se trouve ce bloc ; « les autres scripts » arrête toutes les autres piles (par exemple l'autre « quand le programme démarre »).");
     }
   };
+  Blockly.Blocks['ia_wait'] = {
+    init: function () {
+      this.appendValueInput('SEC').setCheck('Number').appendField('attendre');
+      this.appendDummyInput().appendField('secondes');
+      this.setInputsInline(true);
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setStyle('ct_blocks');
+      this.setTooltip('Fait une pause avant de passer au bloc suivant.');
+    }
+  };
+  Blockly.Blocks['cap_chrono'] = {
+    init: function () {
+      this.appendDummyInput().appendField('chronomètre (s)');
+      this.setOutput(true, 'Number');
+      this.setStyle('cp_blocks');
+      this.setTooltip('Le nombre de secondes écoulées depuis le démarrage du programme (ou depuis la dernière remise à zéro).');
+    }
+  };
+  Blockly.Blocks['cap_raz_chrono'] = {
+    init: function () {
+      this.appendDummyInput().appendField('remettre le chronomètre à zéro');
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setStyle('cp_blocks');
+      this.setTooltip('Le chronomètre repart de 0.');
+    }
+  };
+
+  // --- Code produit par ces blocs ---
+  G.INFINITE_LOOP_TRAP = 'await out.tick();\n';
+  G.forBlock['ctrl_si'] = function (b, g) {
+    return 'if (' + (g.valueToCode(b, 'COND', O.NONE) || 'false') + ') {\n' + g.statementToCode(b, 'DO') + '}\n';
+  };
+  G.forBlock['ctrl_si_sinon'] = function (b, g) {
+    return 'if (' + (g.valueToCode(b, 'COND', O.NONE) || 'false') + ') {\n' + g.statementToCode(b, 'DO') + '} else {\n' + g.statementToCode(b, 'ELSE') + '}\n';
+  };
+  G.forBlock['ctrl_repeter'] = function (b, g) {
+    return 'for (let _i = 0, _n = Number(' + (g.valueToCode(b, 'TIMES', O.NONE) || '0') + ') || 0; _i < _n; _i++) {\n' + g.addLoopTrap(g.statementToCode(b, 'DO'), b) + '}\n';
+  };
+  G.forBlock['ctrl_tant_que'] = function (b, g) {
+    return 'while (' + (g.valueToCode(b, 'COND', O.NONE) || 'false') + ') {\n' + g.addLoopTrap(g.statementToCode(b, 'DO'), b) + '}\n';
+  };
+  G.forBlock['ia_forever'] = function (b, g) {
+    return 'while (true) {\n' + g.addLoopTrap(g.statementToCode(b, 'DO'), b) + '}\n';
+  };
+  G.forBlock['ctrl_attendre_jusqua'] = function (b, g) {
+    return 'while (!(' + (g.valueToCode(b, 'COND', O.NONE) || 'false') + ')) {\n' + G.INFINITE_LOOP_TRAP + '}\n';
+  };
+  G.forBlock['ctrl_repeter_jusqua'] = function (b, g) {
+    return 'while (!(' + (g.valueToCode(b, 'COND', O.NONE) || 'false') + ')) {\n' + g.addLoopTrap(g.statementToCode(b, 'DO'), b) + '}\n';
+  };
+  G.forBlock['ctrl_stop'] = function (b) {
+    const q = b.getFieldValue('QUOI');
+    if (q === 'CE') return 'return;\n';
+    if (q === 'AUTRES') return 'out.autres();\n';
+    return 'await out.arretTout();\n';
+  };
+  G.forBlock['cap_chrono'] = function () { return ['out.chrono()', O.FUNCTION_CALL]; };
+  G.forBlock['cap_raz_chrono'] = function () { return 'out.razChrono();\n'; };
+  G.forBlock['ia_wait'] = function (b, g) {
+    return 'await out.wait(' + (g.valueToCode(b, 'SEC', O.NONE) || '1') + ');\n';
+  };
+

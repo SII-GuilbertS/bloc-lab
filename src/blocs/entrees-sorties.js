@@ -1,3 +1,4 @@
+  /* ---------- Arduino : broches, LED, capteurs, servomoteur, journal ---------- */
   Blockly.Blocks['ard_led'] = {
     init: function () {
       this.appendDummyInput()
@@ -46,36 +47,6 @@
       this.setTooltip('Lit une tension entre 0 V et 5 V : renvoie un nombre de 0 à 1023. Utile pour un capteur de lumière, un potentiomètre...');
     }
   };
-  Blockly.Blocks['cap_chrono'] = {
-    init: function () {
-      this.appendDummyInput().appendField('chronomètre (s)');
-      this.setOutput(true, 'Number');
-      this.setStyle('cp_blocks');
-      this.setTooltip('Le nombre de secondes écoulées depuis le démarrage du programme (ou depuis la dernière remise à zéro).');
-    }
-  };
-  Blockly.Blocks['cap_raz_chrono'] = {
-    init: function () {
-      this.appendDummyInput().appendField('remettre le chronomètre à zéro');
-      this.setPreviousStatement(true);
-      this.setNextStatement(true);
-      this.setStyle('cp_blocks');
-      this.setTooltip('Le chronomètre repart de 0.');
-    }
-  };
-  Blockly.Blocks['op_map'] = {
-    init: function () {
-      this.appendValueInput('X').setCheck('Number').appendField('convertir');
-      this.appendValueInput('A').setCheck('Number').appendField('de');
-      this.appendValueInput('B').setCheck('Number').appendField('à');
-      this.appendValueInput('C').setCheck('Number').appendField('vers');
-      this.appendValueInput('D').setCheck('Number').appendField('à');
-      this.setInputsInline(true);
-      this.setOutput(true, 'Number');
-      this.setStyle('op_blocks');
-      this.setTooltip("Change d'échelle : par exemple, un capteur qui donne de 0 à 1023 devient un angle de servomoteur de 0 à 180.");
-    }
-  };
   Blockly.Blocks['ard_servo'] = {
     init: function () {
       this.appendValueInput('ANGLE').setCheck('Number')
@@ -112,5 +83,28 @@
       this.setStyle('ar_blocks');
       this.setTooltip('Affiche un message dans le journal, utile pour comprendre ce que fait le programme.');
     }
+  };
+
+  // --- Code produit par ces blocs ---
+  G.forBlock['ard_mode'] = function (b) {
+    return 'out.mode(' + Number(b.getFieldValue('PIN')) + ', ' + Number(b.getFieldValue('MODE')) + ');\n';
+  };
+  G.forBlock['ard_analog'] = function (b) {
+    return ['await out.readAnalog(' + Number(b.getFieldValue('PIN')) + ')', O.AWAIT !== undefined ? O.AWAIT : O.FUNCTION_CALL];
+  };
+  G.forBlock['ard_led'] = function (b) {
+    return 'out.led(' + Number(b.getFieldValue('PIN')) + ', ' + Number(b.getFieldValue('ETAT')) + ');\n';
+  };
+  G.forBlock['ard_lire'] = function (b) {
+    return ['await out.read(' + Number(b.getFieldValue('PIN')) + ')', O.AWAIT !== undefined ? O.AWAIT : O.FUNCTION_CALL];
+  };
+  G.forBlock['ard_servo'] = function (b, g) {
+    return 'out.servo(' + Number(b.getFieldValue('PIN')) + ', ' + (g.valueToCode(b, 'ANGLE', O.NONE) || '90') + ');\n';
+  };
+  G.forBlock['ard_pwm'] = function (b, g) {
+    return 'out.pwm(' + Number(b.getFieldValue('PIN')) + ', ' + (g.valueToCode(b, 'VAL', O.NONE) || '0') + ');\n';
+  };
+  G.forBlock['ia_journal'] = function (b, g) {
+    return 'out.log(String(' + (g.valueToCode(b, 'TEXT', O.NONE) || "''") + '));\n';
   };
 

@@ -62,8 +62,6 @@
 
   // Mode « Arduino seul » : les mêmes catégories, sans « IA ».
   const boiteSansIa = { kind: 'categoryToolbox', contents: boite.contents.filter((c) => c.name !== 'IA') };
-  const BLOCS_IA = ['ia_reconnait', 'ia_confiance', 'ia_top', 'ia_hat'];
-  const utiliseIa = (obj) => !!obj && typeof obj === 'object' && (BLOCS_IA.includes(obj.type) || Object.values(obj).some(utiliseIa));
   const sansIa = () => state.mode === 'arduino';
   // Page légère « arduino.html » : construite sans les bibliothèques d'IA, elle reste toujours en « Arduino seul ».
   const PAGE_SANS_IA = document.body.hasAttribute('data-sans-ia');

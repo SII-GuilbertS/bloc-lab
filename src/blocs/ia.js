@@ -1,14 +1,9 @@
-  Blockly.Blocks['ia_wait'] = {
-    init: function () {
-      this.appendValueInput('SEC').setCheck('Number').appendField('attendre');
-      this.appendDummyInput().appendField('secondes');
-      this.setInputsInline(true);
-      this.setPreviousStatement(true);
-      this.setNextStatement(true);
-      this.setStyle('ct_blocks');
-      this.setTooltip('Fait une pause avant de passer au bloc suivant.');
-    }
-  };
+  /* ---------- IA : reconnaissance d'images ---------- */
+  function optionsClasses() {
+    return state.connues.length ? state.connues.map((c) => [c, c]) : [['(charger un modèle)', '']];
+  }
+  const BLOCS_IA = ['ia_reconnait', 'ia_confiance', 'ia_top', 'ia_hat'];
+  const utiliseIa = (obj) => !!obj && typeof obj === 'object' && (BLOCS_IA.includes(obj.type) || Object.values(obj).some(utiliseIa));
   Blockly.Blocks['ia_reconnait'] = {
     init: function () {
       this.appendDummyInput()
@@ -41,3 +36,13 @@
       this.setTooltip("Le nom de la classe que l'IA juge la plus probable.");
     }
   };
+
+  // --- Code produit par ces blocs ---
+  G.forBlock['ia_reconnait'] = function (b) {
+    return ['ai.is(' + JSON.stringify(b.getFieldValue('CLASSE')) + ', ' + Number(b.getFieldValue('SEUIL')) + ')', O.FUNCTION_CALL];
+  };
+  G.forBlock['ia_confiance'] = function (b) {
+    return ['ai.conf(' + JSON.stringify(b.getFieldValue('CLASSE')) + ')', O.FUNCTION_CALL];
+  };
+  G.forBlock['ia_top'] = function () { return ['ai.top()', O.FUNCTION_CALL]; };
+
