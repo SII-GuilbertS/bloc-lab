@@ -12,7 +12,8 @@
     // Éditeur sur la plateforme : plateforme.js ouvre l'exercice. Le brouillon habituel n'est pas écrasé.
     state.cleSauvegarde = 'ia-arduino-plateforme-' + idExercice;
   } else if (exerciceIntegre) {
-    demarrerExerciceIntegre(exerciceIntegre);
+    if (exerciceIntegre.dataset.scorm) demarrerScorm(exerciceIntegre);
+    else demarrerExerciceIntegre(exerciceIntegre);
   } else if (idExercice !== null) {
     demarrerModeExercice(idExercice);
   } else {
@@ -27,6 +28,8 @@
         definirConsigne(sauve.consigne);
         state.telecharge = sauve.telecharge || null;
         state.exerciceEnEdition = sauve.edition || null;
+        state.criteres = lireCriteres(sauve.criteres);
+        majBoutonCriteres();
       }
     } catch (e) { /* rien à restaurer */ }
     if (premiereVisite) demanderNouveau(true);
@@ -40,4 +43,5 @@
   // Accès pour les tests automatiques
   window.iaArduino = {
     journal, appliquerMode, sansIa, exerciceValide, conseilIframe, dansIframe, migrer, activerModele, fabriquerId, definirConsigne, modeleDuProjet, sauvegardeAuto, state, ws, boite, chargerDonnees, compiler, texteCode, ai, out, demarrer, arreter, simuler, activerTest, insererExemple, insererExemple2,
+    simulerProgramme, noterProgramme, definirCriteres,
     definirTitre, nomParDefaut, etatNom, viderProjet, demanderNouveau, signatureDepart, telecharger };

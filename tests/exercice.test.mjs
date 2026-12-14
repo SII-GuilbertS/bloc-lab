@@ -293,7 +293,7 @@ test("état du projet et consigne : brouillon, téléchargé, modifié ; gardés
     await page.waitForFunction(() => document.getElementById('consigne').value === 'Allume la LED.');
     await attendre('^✓ Téléchargé$');
     await plus(page, '#btnExporter');
-    assert.equal(await page.isEnabled('#dlgExport button:has-text("SCORM")'), false);
+    assert.equal(await page.isEnabled('#btnExportScorm'), true);
     assert.deepEqual(erreurs, []);
   } finally { await ctx.close(); }
 });

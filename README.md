@@ -168,6 +168,18 @@ set CHROME_PATH=C:\Program Files\Google\Chrome\Application\chrome.exe && npm tes
 
 Les fins de ligne sont gérées par `.gitattributes` (le fichier `.hex` reste en LF).
 
+### Noter un exercice et le mettre dans Moodle
+
+1. Construis ton **corrigé**, puis clique sur **★ Critères**.
+   - « Essayer le programme » : décris la situation (par exemple « à 1 s, la broche D2 = 1 ») et enregistre. Ce que fait ton corrigé devient le résultat attendu.
+   - Clic droit sur un bloc, « Critère : exiger ces blocs » : ces blocs doivent (ou ne doivent pas) être dans le programme.
+   - Tu peux aussi limiter le nombre de blocs.
+2. Règle les points, puis remets le **programme de départ** des élèves : les critères restent.
+3. Menu **⋯ → Exporter pour les élèves… → Télécharger le SCORM**.
+4. Dans Moodle, ajoute une activité **Paquet SCORM** et dépose le fichier `.zip`.
+
+L'élève clique sur **✔ Vérifier** : il voit les critères réussis, et Moodle garde sa meilleure note et son programme. La vérification se fait avec une carte et une caméra **simulées** : elle ne contrôle ni le câblage ni le modèle d'IA. La note est calculée dans le navigateur : un élève habile peut la falsifier.
+
 ### Organisation
 
 ```
@@ -175,6 +187,9 @@ src/index.html, style.css           la page (HTML, styles)
 src/blocs/                          les blocs : définitions, code produit, boîte à outils, apparence
 src/programme/                      compilation et exécution du programme
 src/cartes/arduino-uno/             broches et téléversement de la carte
+src/cartes/virtuelle/               carte simulée, pour la vérification
+src/evaluation/                     critères, vérification, bilan
+src/integration/                    paquet SCORM et suivi dans Moodle
 src/communication/                  liaison USB
 src/ia/                             webcam, modèle Teachable Machine, classes
 src/projet/                         nom, brouillon, nouveau projet, exercices, exports

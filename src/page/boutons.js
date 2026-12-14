@@ -48,6 +48,8 @@
       state.modeleUrl = '';
       definirTitre(/^programme-ia-arduino/.test(nom) ? '' : nom);
       definirConsigne('');
+      state.criteres = [];
+      majBoutonCriteres();
       sauvegardeAuto();
       if (state.surOuvertureFichier) state.surOuvertureFichier({ titre: state.titre });
       noterTelechargement();

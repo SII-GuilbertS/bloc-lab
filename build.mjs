@@ -65,6 +65,13 @@ const MORCEAUX = [
   'page/panneau.js',
   'page/mode.js',
   'projet/exercice.js',
+  'cartes/virtuelle/simulateur.js',
+  'evaluation/criteres-blocs.js',
+  'evaluation/verification.js',
+  'evaluation/bilan.js',
+  'evaluation/editeur-criteres.js',
+  'integration/paquet-scorm.js',
+  'integration/scorm.js',
   'demarrage.js'
 ];
 function programme() {

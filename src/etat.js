@@ -21,6 +21,7 @@
     port: null, writer: null, reader: null, lecture: null, deconnexionVoulue: false,
     lectures: {}, alerteLecture: false, running: false, frameFn: null, execution: 0, codeCourant: { starts: [], frame: '' }, idBoucle: 0, cleSauvegarde: 'ia-arduino-programme', exercice: null, exerciceEnEdition: null, titre: '', consigne: '', telecharge: null, modeleUrl: '', cameraPerdue: false, enRelance: false, derniereCamera: null, minuterieCamera: null, codeDemarrage: '', codeImage: '',
     cache: {},
+    criteres: [],       // critères de notation de l'exercice (voir evaluation/)
     vars: {}, chrono0: Date.now(), messages: ['message1'], ex: null, numPile: 100,
     mode: 'ia'          // 'ia' (IA + Arduino) ou 'arduino' (Arduino seul)
   };

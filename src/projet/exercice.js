@@ -24,6 +24,7 @@
       modifie: infos.depart && infos.depart.sig === signatureDepart() ? infos.depart.date : new Date().toISOString()
     });
     if (sans) ex.mode = 'arduino';   // absent = « IA + Arduino » (anciens exercices)
+    if (state.criteres.length) ex.criteres = lireCriteres(state.criteres);
     return ex;
   }
   // Côté enseignant : rouvrir un exercice (ou un projet téléchargé) pour le modifier.
@@ -33,6 +34,8 @@
     chargerDonnees({ classes: ex.classes || [], blocs: ex.blocs });
     definirTitre(ex.titre);
     definirConsigne(ex.consigne);
+    state.criteres = lireCriteres(ex.criteres);
+    majBoutonCriteres();
     state.modeleUrl = '';
     state.exerciceEnEdition = { id: ex.id || '', modeleUrl: (ex.modele && ex.modele.url) || '', dossier: !!(ex.modele && ex.modele.dossier),
       depart: ex.modifie ? { sig: signatureDepart(), date: ex.modifie } : undefined };
@@ -67,8 +70,10 @@
   async function afficherExercice(ex, id) {
     if (!exerciceValide(ex)) { alerte("Ce fichier n'est pas un exercice valide."); return; }
     state.exercice = ex;
+    state.criteres = lireCriteres(ex.criteres);
+    majBoutonCriteres();
     appliquerMode(ex.mode);
-    state.cleSauvegarde = 'ia-arduino-exercice-' + id;
+    state.cleSauvegarde = state.cleExercice || 'ia-arduino-exercice-' + id;   // « cleExercice » : une par élève (SCORM)
     document.title = ex.titre;
     definirTitre(ex.titre);
     $('exTitreAff').textContent = ex.titre;
@@ -76,7 +81,7 @@
     $('bandeauExercice').style.display = ex.consigne ? 'block' : 'none';
     let depart = { classes: ex.classes || [], blocs: ex.blocs };
     try {
-      const sauve = JSON.parse(localStorage.getItem(state.cleSauvegarde) || 'null');
+      const sauve = state.brouillonImpose || JSON.parse(localStorage.getItem(state.cleSauvegarde) || 'null');   // Moodle d'abord
       if (sauve && sauve.blocs) {
         if (sauve.modifie === ex.modifie) depart = sauve;
         else journal("L'exercice a été mis à jour : le programme de départ est rechargé.", 'info');

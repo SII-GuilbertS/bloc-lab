@@ -8,6 +8,8 @@
     $('modelUrl').value = '';
     definirTitre(nomParDefaut());
     definirConsigne('');
+    state.criteres = [];
+    majBoutonCriteres();
     state.telecharge = null;
     sauvegardeAuto();
     majEtatProjet();

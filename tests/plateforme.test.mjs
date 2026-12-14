@@ -187,7 +187,7 @@ test("sans adaptateur (fichier, autre site, page élève) : BlockLab se comporte
         cle: window.iaArduino.state.cleSauvegarde
       }));
       assert.deepEqual(vu, { sgi: 'undefined', classe: false, ajouts: 0, cle: 'ia-arduino-programme',
-        boutons: ['⬇ Télécharger le projet', 'Ouvrir…', '⋯', '▶ Démarrer', '■ Arrêter', '◀', '⛶'] }, url);
+        boutons: ['⬇ Télécharger le projet', 'Ouvrir…', '⋯', '▶ Démarrer', '■ Arrêter', '★ Critères', '◀', '⛶'] }, url);
       // Le brouillon est toujours gardé et restauré.
       await poser(page, pile(1, '7'));
       await page.waitForTimeout(700);
@@ -207,7 +207,7 @@ test('éditeur : la barre commune remplace l’en-tête, sans doublon', async ()
     assert.equal(await page.isVisible('body > header:not(.sgb)'), false);
     assert.deepEqual(await page.locator('header.sgb > *:visible').allInnerTexts().then((t) => t.map((x) => x.trim()).filter(Boolean)),
       ['← Mes travaux', 'BlockLab', 'Pas encore enregistré', 'Enregistrer', 'Partager', '⋯']);
-    assert.deepEqual(await page.locator('.barre-outils button:visible').allInnerTexts(), ['▶ Démarrer', '■ Arrêter', '◀', '⛶']);
+    assert.deepEqual(await page.locator('.barre-outils button:visible').allInnerTexts(), ['▶ Démarrer', '■ Arrêter', '★ Critères', '◀', '⛶']);
     await page.click('#sgb-plus');
     assert.deepEqual((await page.locator('#sgb-menu').innerText()).split('\n').map((x) => x.trim()).filter(Boolean),
       ['Nouveau projet', 'Dupliquer', 'Ouvrir un fichier…', 'Télécharger une copie (.json)']);

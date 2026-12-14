@@ -3,7 +3,9 @@
   const autonome = () => (!window.SGINFO || state.barreEnEchec) && !document.body.classList.contains('mode-exercice');
   // Empreinte courte de tout ce que contient le fichier du projet.
   function empreinte() {
-    const texte = JSON.stringify([state.titre, state.consigne, sansIa() ? '' : modeleDuProjet(), signatureDepart()]);
+    const contenu = [state.titre, state.consigne, sansIa() ? '' : modeleDuProjet(), signatureDepart()];
+    if (state.criteres.length) contenu.push(state.criteres);
+    const texte = JSON.stringify(contenu);
     let h = 5381;
     for (let i = 0; i < texte.length; i++) h = ((h * 33) ^ texte.charCodeAt(i)) >>> 0;
     return texte.length + '-' + h;

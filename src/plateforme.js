@@ -77,7 +77,7 @@
       date = essai.date;
     }
     releves.set(date, sig);
-    return Object.assign(sans ? { mode: 'arduino' } : {}, {
+    return Object.assign(sans ? { mode: 'arduino' } : {}, state.criteres.length ? { criteres: JSON.parse(JSON.stringify(state.criteres)) } : {}, {
       format: 'bloc-lab-exercice', version: 1, titre: state.titre, consigne: state.consigne.trim(),
       modele: url ? { url: url } : null, classes: sans ? [] : state.connues.slice(),
       blocs: Blockly.serialization.workspaces.save(ws), modifie: date
@@ -97,6 +97,7 @@
     const dossier = !!(ex.modele && ex.modele.dossier);
     app.definirTitre(ex.titre);
     app.definirConsigne(ex.consigne);
+    app.definirCriteres(ex.criteres);
     state.modeleFichiers = false;
     state.modeleUrl = '';
     state.exerciceEnEdition = { modeleUrl: url, dossier: dossier };
@@ -200,7 +201,7 @@
     nommer: (donnees, nom) => Object.assign({}, donnees, { titre: nom }),
     lisible: (donnees) => app.exerciceValide(donnees),
     charger: charger,
-    empreinte: () => JSON.stringify([Blockly.serialization.workspaces.save(ws), lienModele(), state.mode, state.consigne.trim()]),
+    empreinte: () => JSON.stringify([Blockly.serialization.workspaces.save(ws), lienModele(), state.mode, state.consigne.trim()].concat(state.criteres.length ? [state.criteres] : [])),
     vierge: () => ws.getAllBlocks(false).length === 0 && !state.consigne.trim(),
     nouveau() {
       oublier();

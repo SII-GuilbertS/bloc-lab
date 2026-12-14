@@ -40,6 +40,8 @@
     <span class="puce" id="puceModele">Modèle : aucun</span>
     <span class="puce" id="puceProgramme">Programme : arrêté</span>
   </div>
+  <button type="button" class="principal" id="btnVerifier" style="display:none">✔ Vérifier</button>
+  <button type="button" id="btnCriteres">★ Critères</button>
   <button type="button" id="btnRecommencer">↺ Recommencer</button>
   <span class="separateur"></span>
   <button type="button" id="btnPanneau" title="Masquer le panneau" aria-label="Masquer le panneau">◀</button>
@@ -158,11 +160,46 @@
     <button type="button" class="principal" id="btnExportHtml">Télécharger le HTML</button>
   </div>
   <div class="choix-export">
-    <div><b>Paquet SCORM (Moodle, Éléa)</b><br><small>Pas encore disponible pour BlockLab.</small></div>
-    <button type="button" disabled>Télécharger le SCORM</button>
+    <div><b>Paquet SCORM (Moodle, Éléa)</b><br><small>La note et le travail de l'élève sont gardés par Moodle.</small></div>
+    <button type="button" class="principal" id="btnExportScorm">Télécharger le SCORM</button>
   </div>
   <p class="aide" id="expMessage" role="status"></p>
   <div class="ligne" style="margin-top:10px"><button type="button" id="btnExportFermer">Fermer</button></div>
+</dialog>
+
+<dialog id="dlgCriteres">
+  <h2>Critères de notation</h2>
+  <ul id="crListe" class="liste-criteres"></ul>
+  <p class="aide" id="crTotal"></p>
+
+  <h3>Exiger des blocs</h3>
+  <p class="aide">Ferme cette fenêtre, fais un <b>clic droit</b> sur un bloc, puis « Critère : exiger ces blocs ». Le bloc est pris avec son contenu et les blocs accrochés dessous.</p>
+  <div class="ligne-action"><input type="number" id="crMax" min="1" max="200" value="10" aria-label="Nombre maximum de blocs"><span>blocs au maximum</span><button type="button" class="mini" id="btnCrMax">Ajouter cette limite</button></div>
+
+  <h3>Essayer le programme</h3>
+  <p class="aide">Place ton <b>corrigé</b> à l'écran, décris la situation, puis enregistre : ce que fait ton corrigé devient le résultat attendu. Tu peux ensuite remettre le programme de départ, les critères restent.</p>
+  <label for="crNom">Ce qu'on vérifie (lu par l'élève)</label>
+  <input type="text" id="crNom" maxlength="120" placeholder="La LED s'allume quand on appuie sur le bouton">
+  <label for="crDuree">Durée de l'essai (secondes)</label>
+  <input type="number" id="crDuree" min="1" max="120" value="5">
+  <div id="crActions"></div>
+  <div class="ligne" style="margin-top:8px">
+    <button type="button" class="mini" id="btnCrAction">+ Ajouter une action</button>
+    <button type="button" class="principal" id="btnCrSituation">Enregistrer avec le programme à l'écran</button>
+  </div>
+  <p class="aide" id="crMessage" role="status"></p>
+
+  <div class="ligne" style="margin-top:14px">
+    <button type="button" id="btnCrEssayer">✔ Vérifier le programme à l'écran</button>
+    <button type="button" id="btnCrFermer">Fermer</button>
+  </div>
+</dialog>
+
+<dialog id="dlgBilan">
+  <h2>Vérification</h2>
+  <p id="blNote" class="note"></p>
+  <ul id="blListe" class="liste-criteres"></ul>
+  <div class="ligne" style="margin-top:10px"><button type="button" class="principal" id="btnBilanFermer">Continuer</button></div>
 </dialog>
 
 <footer>

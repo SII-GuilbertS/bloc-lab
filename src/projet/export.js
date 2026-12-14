@@ -40,13 +40,17 @@
     $('expMessage').textContent = '';
     $('dlgExport').showModal();
   }
+  // La page telle qu'elle a été chargée, avec l'exercice écrit dedans.
+  function pageEleve(ex, attributs) {
+    const corps = /<body[^>]*>/.exec(SOURCE);
+    const bloc = '\n<script type="application/json" id="exerciceIntegre" data-id="' + ex.id + '"' + (attributs || '') + '>' + JSON.stringify(ex).replace(/</g, '\\u003c') + '</scr' + 'ipt>';
+    const fin = corps.index + corps[0].length;
+    return SOURCE.slice(0, fin) + bloc + SOURCE.slice(fin);
+  }
   function exporterHtml() {
     const ex = projetAExporter();
-    const corps = /<body[^>]*>/.exec(SOURCE);
-    const bloc = '\n<script type="application/json" id="exerciceIntegre" data-id="' + ex.id + '">' + JSON.stringify(ex).replace(/</g, '\\u003c') + '</scr' + 'ipt>';
-    const fin = corps.index + corps[0].length;
     const nom = (fabriquerId(state.titre) || 'exercice') + '.html';
-    telechargerFichier(SOURCE.slice(0, fin) + bloc + SOURCE.slice(fin), nom, 'text/html');
+    telechargerFichier(pageEleve(ex), nom, 'text/html');
     sauvegardeAuto();
     $('expMessage').textContent = 'Copie téléchargée : ' + nom + '. Elle ne changera plus : après une modification, refais l\'export.';
     journal('Page élève exportée : ' + nom, 'info');

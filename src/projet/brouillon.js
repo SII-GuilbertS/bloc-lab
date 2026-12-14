@@ -42,8 +42,9 @@
     }
   }
   function sauvegardeAuto() {
-    try { localStorage.setItem(state.cleSauvegarde, JSON.stringify({ version: 1, mode: state.mode, classes: state.connues, blocs: Blockly.serialization.workspaces.save(ws), modifie: state.exercice ? state.exercice.modifie : undefined, titre: state.titre, consigne: state.consigne, telecharge: state.telecharge || undefined, edition: state.exerciceEnEdition || undefined })); }
+    try { localStorage.setItem(state.cleSauvegarde, JSON.stringify({ version: 1, mode: state.mode, classes: state.connues, blocs: Blockly.serialization.workspaces.save(ws), modifie: state.exercice ? state.exercice.modifie : undefined, titre: state.titre, consigne: state.consigne, telecharge: state.telecharge || undefined, edition: state.exerciceEnEdition || undefined, criteres: state.criteres.length ? state.criteres : undefined })); }
     catch (e) { /* stockage indisponible : sans importance */ }
+    if (state.apresSauvegarde) state.apresSauvegarde();
   }
   let minuterieSauvegarde = null, minuterieModification = null;
   ws.addChangeListener((e) => {
