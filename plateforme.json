@@ -1,8 +1,8 @@
 {
   "id": "blocs",
   "nom": "BlockLab",
-  "version": "1.6.0",
-  "nouveautes": "« Nouveau projet » demande la carte (Arduino) et propose la case « IA image » : sans elle, on pilote la carte seule ; avec elle, on ajoute la webcam et la reconnaissance d’images.",
+  "version": "1.7.0",
+  "nouveautes": "Notation automatique : avec « ★ Critères », prépare ce que le programme doit faire ou contenir ; avec « Vérifier », l’élève obtient sa note et des conseils.",
   "entree": "dist/plateforme.html",
   "lecteur": "dist/ia-arduino.html",
   "fichiers": ["dist/plateforme.html", "dist/ia-arduino.html"],
